@@ -131,18 +131,17 @@ if [[ "$XRAY_DEFAULTS" == true ]]; then
   XRAY_SERVER_MODE=auto   # 官方默认；auto 同时接受 auto / packet-up / stream-up 客户端
   XRAY_SOCKOPT_JSON=""
   REALITY_SOCKOPT_JSON=""
-  XRAY_SOCKOPT_TUNE=""
-  XRAY_FREEDOM_SOCKOPT_TUNE=""
+  XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
+  XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
   HY2_SOCKOPT_BLOCK=""
   HY2_UDP_IDLE_JSON=""
   HY2_SOCKOPT_JSON=""
   H3_SOCKOPT_JSON=""
   if [[ "$XRAY_TCP_CC" == "brutal" ]]; then
-    XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true'
-    XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpcongestion": "bbr"'
+    XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpcongestion": "bbr",\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
   fi
 else
-  XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true'
+  XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
   XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpMptcp": false,\n                    "tcpcongestion": "bbr",\n                    "tcpKeepAliveIdle": 30,\n                    "tcpKeepAliveInterval": 10,\n                    "tcpUserTimeout": 60000'
   HY2_SOCKOPT_BLOCK=$'"sockopt": {\n                    "tcpFastOpen": true,\n                    "tcpcongestion": "'"${XRAY_TCP_CC:-bbr}"$'"\n                },'
   HY2_UDP_IDLE_JSON=$'                    "udpIdleTimeout": 60,\n'
@@ -329,6 +328,7 @@ xray_h3_direct_inbound() {
                 }${XRAY_SOCKOPT_JSON},
                 "finalmask": {
                     "quicParams": {
+                        "congestion": "bbr",
                         "keepAlivePeriod": 10,
                         "initStreamReceiveWindow": 8388608,
                         "maxStreamReceiveWindow": 67108864,
@@ -464,9 +464,8 @@ xray_hy2_obfs_inbound() {
                     "version": 2,
 ${HY2_UDP_IDLE_JSON}                    "masquerade": {
                         "type": "proxy",
-                        "url": "https://127.0.0.1:8003",
-                        "rewriteHost": false,
-                        "insecure": true
+                        "url": "http://127.0.0.1:8004",
+                        "rewriteHost": false
                     }
                 },
                 ${HY2_SOCKOPT_BLOCK}
@@ -570,9 +569,8 @@ xray_hy2_h3_inbound() {
                     "version": 2,
 ${HY2_UDP_IDLE_JSON}                    "masquerade": {
                         "type": "proxy",
-                        "url": "https://127.0.0.1:8003",
-                        "rewriteHost": false,
-                        "insecure": true
+                        "url": "http://127.0.0.1:8004",
+                        "rewriteHost": false
                     }
                 }${HY2_SOCKOPT_JSON},
                 "finalmask": {

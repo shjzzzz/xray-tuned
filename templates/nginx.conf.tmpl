@@ -135,8 +135,8 @@ http {
     # 只会让 nginx 每次启动/重载打两条 [warn]，装订不出任何东西。
     # 写成显式 off 是表态：不是忘了开，是签发方已经没有 OCSP 了。
     ssl_stapling               off;
-    resolver                   169.254.169.254 1.1.1.1 8.8.8.8 valid=300s ${NGINX_RESOLVER_IPV6};
-    resolver_timeout           5s;
+    resolver                   1.1.1.1 1.0.0.1 9.9.9.10 valid=300s ${NGINX_RESOLVER_IPV6};
+    resolver_timeout           3s;
 
     map \$real_client_ip \$proxy_forwarded_elem {
         ~^[0-9.]+\$        "for=\$real_client_ip";
@@ -153,16 +153,25 @@ http {
         server 127.0.0.1:8001;
         keepalive          256;
         keepalive_requests 1000000;
-        keepalive_timeout  3600s;
-        keepalive_time     1h;
+        keepalive_timeout  240s;
+        keepalive_time     10m;
     }
 
     upstream xray_xhttp_sr {
         server 127.0.0.1:8002;
         keepalive          256;
         keepalive_requests 1000000;
-        keepalive_timeout  3600s;
-        keepalive_time     1h;
+        keepalive_timeout  240s;
+        keepalive_time     10m;
+    }
+
+    # Xray Hysteria2 专用本机回环伪装回落（避免 https://127.0.0.1:8003 无 SNI 触发 ssl_reject_handshake 且免去本地二次 TLS 开销）
+    server {
+        listen       127.0.0.1:8004 reuseport backlog=65535;
+        server_name  _;
+        location / {
+$(nginx_fallback_config "$CDN_DOMAIN" "$CDN_FALLBACK_ORIGIN" "$CDN_FALLBACK_HOST")
+        }
     }
 
     # 默认 SSL 丢弃服务：未匹配 SNI / 直接 IP 探测在 TLS 握手阶段直接断开，防止证书/域名泄露

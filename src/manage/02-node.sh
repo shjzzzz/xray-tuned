@@ -2087,9 +2087,8 @@ render_hy2_obfs_inbound() {
                     "udpIdleTimeout": 60,
                     "masquerade": {
                         "type": "proxy",
-                        "url": "https://127.0.0.1:8003",
-                        "rewriteHost": false,
-                        "insecure": true
+                        "url": "http://127.0.0.1:8004",
+                        "rewriteHost": false
                     }
                 },
                 "sockopt": {
@@ -2178,9 +2177,8 @@ render_hy2_h3_inbound() {
                     "udpIdleTimeout": 60,
                     "masquerade": {
                         "type": "proxy",
-                        "url": "https://127.0.0.1:8003",
-                        "rewriteHost": false,
-                        "insecure": true
+                        "url": "http://127.0.0.1:8004",
+                        "rewriteHost": false
                     }
                 },
                 "sockopt": {

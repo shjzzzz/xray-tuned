@@ -78,7 +78,8 @@ LimitNPROC=infinity
 Nice=-10
 Environment="GOGC=200"
 Environment="GOMAXPROCS=4"
-Environment="GODEBUG=madvdontneed=1"
+Environment="GODEBUG=netdns=go,madvdontneed=1"
+Environment="GOMEMLIMIT=4096MiB"
 
 [Install]
 WantedBy=multi-user.target

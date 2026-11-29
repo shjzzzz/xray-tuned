@@ -101,9 +101,8 @@ auth:
 masquerade:
   type: proxy
   proxy:
-    url: https://127.0.0.1:8003
+    url: http://127.0.0.1:8004
     rewriteHost: false
-    insecure: true
 EOF
 chmod 600 "$HYSTERIA_CONF"
 info "已写入 hysteria2 配置: $HYSTERIA_CONF"
