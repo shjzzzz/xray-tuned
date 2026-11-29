@@ -18,6 +18,8 @@ bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download
   NODE_TAG="US-Node"
 ```
 
+> **Reinstalling over an existing node is safe**: when `/etc/xhttp-cdn/node.env` exists the installer reuses its UUIDs, Reality key pair, short id, XHTTP path, per-protocol ports and passwords and `FEATURE_*` switches, so existing subscriptions keep working (`VPS_IP` is re-detected every time; a hostname stored as `VPS_IP_URI` is kept too). Precedence: explicit command-line / environment values > `node.env` > random generation. Pass `FRESH_INSTALL=1` to generate a completely new node.
+
 ### 2. sbbox-tuned Automated Deployment
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/shjzzzz/sbbox-tuned/main/sbbox.sh) hyp=1 anyp=1 nvp=1 tup=1 alns=1 sub=1 sbrel=pre ym=reality.yourdomain.com

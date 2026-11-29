@@ -406,6 +406,12 @@ else
   [[ "$VPS_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || error "获取到的 IPv4 地址格式无效"
   VPS_IP_URI="${VPS_IP}"
 fi
+# 重装时沿用上次的 VPS_IP_URI——仅当它是主机名（节点地址用域名而不是 IP）。IP 本身每次重新探测。
+if [[ -n "${_NODE_ENV_VPS_IP_URI:-}" && "$_NODE_ENV_VPS_IP_URI" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ \
+      && "$_NODE_ENV_VPS_IP_URI" =~ [A-Za-z] ]]; then
+  VPS_IP_URI="$_NODE_ENV_VPS_IP_URI"
+  info "节点地址沿用上次设置的域名: ${VPS_IP_URI}"
+fi
 
 check_domain_resolutions() {
   local reality_resolved cdn_resolved

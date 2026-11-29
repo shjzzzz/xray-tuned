@@ -63,6 +63,49 @@ SYSCTL_CONF="/etc/sysctl.d/99-xray-xhttp.conf"
 LIMITS_CONF="/etc/security/limits.d/99-xray-xhttp.conf"
 
 # ==================================================
+# 重装时沿用已有节点参数
+# ==================================================
+# 检测到 /etc/xhttp-cdn/node.env 就把里面的 UUID、Reality 密钥对、短 ID、XHTTP 路径、
+# 各协议端口 / 密码、FEATURE_* 开关当作默认值，避免在已有节点的机器上重装时全部重新随机生成、
+# 把已发出去的订阅作废（曾经因为忘了传这些环境变量，一次重装就让所有客户端节点失效）。
+#   优先级：命令行 / 环境变量显式传入  >  node.env  >  随机生成 / 默认值
+#   FRESH_INSTALL=1 完全忽略 node.env，全部重新生成。
+# 不沿用：VPS_IP（每次重新探测，公网 IP 会变）、安装时间 / 版本 / 系统信息等安装本身的元数据。
+# VPS_IP_URI 只在它是主机名（用户把节点地址设成了域名）时沿用，见 05-base-env.sh。
+# 只接受 root 所有、且组和其他用户不可写的文件（xh 本来就会 source 它，信任模型一致）。
+reuse_existing_node_env() {
+  _NODE_ENV_REUSED=""
+  _NODE_ENV_VPS_IP_URI=""
+  if [[ "${FRESH_INSTALL:-0}" == "1" ]]; then
+    [[ -f "$NODE_ENV_FILE" ]] && info "FRESH_INSTALL=1：忽略已有 ${NODE_ENV_FILE}，节点参数全部重新生成"
+    return 0
+  fi
+  [[ -f "$NODE_ENV_FILE" && -s "$NODE_ENV_FILE" ]] || return 0
+  local owner mode
+  owner=$(stat -c '%u' "$NODE_ENV_FILE" 2>/dev/null || echo "")
+  mode=$(stat -c '%a' "$NODE_ENV_FILE" 2>/dev/null || echo "")
+  if [[ "$owner" != "0" || ! "$mode" =~ ^[0-7]{3,4}$ ]] || (( (8#$mode & 8#022) != 0 )); then
+    warn "${NODE_ENV_FILE} 不是 root 所有或组 / 其他用户可写，不沿用其中的参数"
+    return 0
+  fi
+  local skip=" PROJECT_NAME PROJECT_VERSION PROJECT_REPO INSTALL_TIME OS_ID SERVICE_TYPE USER_HOME VPS_IP VPS_IP_URI "
+  local line k keys=() exports
+  while IFS= read -r line; do
+    k="${line%%=*}"
+    [[ "$skip" == *" ${k} "* ]] && continue
+    [[ -n "${!k+x}" ]] && continue
+    keys+=("$k")
+  done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$NODE_ENV_FILE")
+  [[ ${#keys[@]} -gt 0 ]] || return 0
+  exports=$( ( . "$NODE_ENV_FILE" >/dev/null 2>&1; for k in "${keys[@]}"; do printf 'export %s=%q\n' "$k" "${!k-}"; done ) ) || return 0
+  eval "$exports"
+  _NODE_ENV_REUSED=" ${keys[*]} "
+  _NODE_ENV_VPS_IP_URI=$( ( . "$NODE_ENV_FILE" >/dev/null 2>&1; printf '%s' "${VPS_IP_URI:-}" ) ) || _NODE_ENV_VPS_IP_URI=""
+  info "检测到已有 ${NODE_ENV_FILE}：沿用其中 ${#keys[@]} 项节点参数（UUID / 密钥 / 端口 / 密码 / 功能开关），订阅保持不变；FRESH_INSTALL=1 可全部重新生成"
+}
+reuse_existing_node_env
+
+# ==================================================
 # 功能开关（均可用环境变量覆盖）
 # 端口规划 (默认配置，全部单端口，默认关闭端口跳跃)
 # ==================================================
@@ -243,6 +286,7 @@ check_unknown_env_vars() {
 
   # 只看长得像本项目参数的变量，避免把系统里成百上千的环境变量全扫一遍
   while IFS= read -r name; do
+    [[ "${_NODE_ENV_REUSED:-}" == *" ${name} "* ]] && continue
     grep -q "\b${name}\b" <<< "$code" || unknown+=("$name")
   done < <(compgen -v | grep -E '^(AUTO|FEATURE_|CDN_|REALITY_|XHTTP_|HY2_|OBFS_|H2_|H3_|IP_CHOICE|FALLBACK_|VISION_|KEEP_|NODE_|XRAY_|MIN_CLIENT_VER|MINVERSION|MIN_VERSION|MASQUE_|XDRIVE_|NOISE_)')
 

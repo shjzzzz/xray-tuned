@@ -38,6 +38,8 @@ bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download
   NODE_TAG="US-Node"
 ```
 
+> **在已有节点的机器上重装是安全的**：安装器检测到 `/etc/xhttp-cdn/node.env` 时，会自动沿用其中的 UUID、Reality 密钥对、短 ID、XHTTP 路径、各协议端口与密码、`FEATURE_*` 开关，订阅保持不变（`VPS_IP` 每次重新探测；若上次的节点地址 `VPS_IP_URI` 是域名，也会沿用）。优先级：命令行 / 环境变量显式传入 > `node.env` > 随机生成。想要一套全新的节点，加 `FRESH_INSTALL=1`。
+
 ---
 
 ## 📡 核心节点矩阵与实机压测指标
