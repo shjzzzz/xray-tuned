@@ -89,6 +89,10 @@ xh cert trim            # 证书链自动裁剪加速，减少握手报文往返
 # === 4. 底层流控调优与内核升级 ===
 xh tuning on|off        # 一键开启 / 回滚系统底层流控调优（BBRv3 / 128MB 读写窗口 / TFO）
 xh update               # 检查并更新 Xray 核心版本（自带预检机制，失败自动安全回滚）
+xh update pre           # 更新到 Xray 预览版（Pre-release）；xh autoupdate stable|pre 设置默认通道
+xh nginx channel stable # Nginx 通道：stable 稳定版分支 / mainline 主线版（默认）；xh nginx update 跟随通道升级
+xh selfupdate           # 更新 xh 管理脚本自身（只换这一个文件，校验 SHA256，旧版留备份）
+xh selfupdate pre       # 更新到 main 滚动预览版；xh selfupdate channel stable|pre 设置默认通道
 
 # === 5. Cloudflare 扩展与隧道生态 ===
 xh argo status|on|off   # Cloudflare Argo 隧道 (cloudflared) 状态查看、绑定与开关

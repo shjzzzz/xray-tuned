@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.4"
+PROJECT_VERSION="1.1.5"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.10.21（含 v26.9.30 起的 XDRIVE / MASQUE / Noise / WFP 特性，并移除了 3 张被攻破的中间 CA 根证书；
 # v26.10.10 / v26.10.17 已被官方撤版）。正常情况下按通道（stable=/releases/latest）自适应取最新，查询失败才用它。
@@ -134,6 +134,10 @@ FEATURE_KEEPALIVE=${FEATURE_KEEPALIVE:-true}
 FEATURE_AUTOUPDATE=${FEATURE_AUTOUPDATE:-true}
 # Xray-core 通道：prerelease（默认，安装与每周自动更新都取 GitHub 最新含 pre-release 的版本）| stable
 XRAY_CHANNEL=${XRAY_CHANNEL:-stable}
+# Nginx 通道：mainline（默认，nginx.org 主线版）| stable（nginx.org 稳定版分支）。装好后 xh nginx channel 切换。
+NGINX_CHANNEL=${NGINX_CHANNEL:-mainline}
+# xh 管理脚本通道：stable（最新正式版 Release，默认）| pre（main 滚动预览版）。装好后 xh selfupdate channel 切换。
+XH_CHANNEL=${XH_CHANNEL:-stable}
 # XRAY_DEFAULTS=true（默认）：服务端与客户端链接里一律使用 Xray 官方默认参数，不写调优项
 # （policy、sockopt 的 TFO/MPTCP/keepalive/tcpUserTimeout/拥塞算法、xPadding*、scStreamUpServerSecs、
 #  scMinPostsIntervalMs、QUIC 窗口 fm）。XHTTP 服务端 mode 用默认 auto（同时接受 auto / packet-up / stream-up 客户端）。

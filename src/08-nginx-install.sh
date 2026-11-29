@@ -9,13 +9,20 @@ NGINX_FALLBACK_VER="1.31.8"
 NGINX_MIN_VER="1.31.7"
 resolve_nginx_ver() {
   [[ -n "${NGINX_VERSION:-}" ]] && { printf '%s' "$NGINX_VERSION"; return; }
-  local v
-  v=$(curl -fsSL --max-time 20 https://nginx.org/en/download.html 2>/dev/null \
-    | sed 's/Stable version.*//' | grep -o 'nginx-[0-9][0-9.]*\.tar\.gz' | head -1 \
-    | sed 's/^nginx-//; s/\.tar\.gz$//')
-  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || v="$NGINX_FALLBACK_VER"
-  # 查询结果低于下限（页面异常）时同样回退
-  [[ "$(printf '%s\n%s\n' "$v" "$NGINX_MIN_VER" | sort -V | head -1)" == "$NGINX_MIN_VER" ]] || v="$NGINX_FALLBACK_VER"
+  local v page
+  page=$(curl -fsSL --max-time 20 https://nginx.org/en/download.html 2>/dev/null | tr '\n' ' ')
+  if [[ "${NGINX_CHANNEL:-mainline}" == stable ]]; then
+    # stable 通道：取 nginx.org 稳定版分支最新版。下限 NGINX_MIN_VER 是 mainline 版本号，不适用于 stable 分支。
+    v=$(printf '%s' "$page" | sed 's/.*Stable version//' | grep -o 'nginx-[0-9][0-9.]*\.tar\.gz' | head -1 \
+      | sed 's/^nginx-//; s/\.tar\.gz$//')
+    [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || v="$NGINX_FALLBACK_VER"
+  else
+    v=$(printf '%s' "$page" | sed 's/Stable version.*//' | grep -o 'nginx-[0-9][0-9.]*\.tar\.gz' | head -1 \
+      | sed 's/^nginx-//; s/\.tar\.gz$//')
+    [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || v="$NGINX_FALLBACK_VER"
+    # 查询结果低于下限（页面异常）时同样回退
+    [[ "$(printf '%s\n%s\n' "$v" "$NGINX_MIN_VER" | sort -V | head -1)" == "$NGINX_MIN_VER" ]] || v="$NGINX_FALLBACK_VER"
+  fi
   printf '%s' "$v"
 }
 NGINX_VER="$(resolve_nginx_ver)"

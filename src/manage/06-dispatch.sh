@@ -16,7 +16,7 @@ xray-xhttp 全能管理命令 (v${XH_VERSION:-5.2.2})
   xh start | stop | restart  服务启动 / 停止 / 重启
   xh log [xray|nginx] [行数] 查看实时运行日志 (默认 50 行)
   xh update [<ver>] [--auto] 更新 Xray-core 内核版本 (支持 pre 尝鲜版)
-  xh upgrade [show|xray|nginx|acme|geodata|cloudflared|deps|all] [-y]  软件更新中心（查看版本 / 逐项或一键更新）
+  xh upgrade [show|xray|nginx|script|acme|geodata|cloudflared|deps|all] [-y]  软件更新中心（查看版本 / 逐项或一键更新）
   xh uninstall          卸载全部组件并清理配置
 
 【链路压测与性能审计 (集成)】
@@ -50,7 +50,10 @@ xray-xhttp 全能管理命令 (v${XH_VERSION:-5.2.2})
 【Cloudflare 智能生态与隧道】
   xh bestcf [show|lock|unlock|set|interval|check|run|audit|setup|on|off]  优选 IP 智能管理
   xh cert [show|apply|import|renew|dnscf|yg]  SSL证书全生命周期管理 (申请/导入/续期/DNS-01)
-  xh nginx [show|check|update]  Nginx mainline 版本检查与自动安全升级
+  xh nginx [show|check|update]  Nginx 版本检查与自动安全升级（跟随所选通道）
+  xh nginx channel [stable|mainline] Nginx 更新通道：稳定版分支 / 主线版（默认）
+  xh selfupdate [stable|pre] [-y] 更新 xh 管理脚本自身：正式版 / main 滚动预览版（只换这一个文件）
+  xh selfupdate channel [stable|pre]  设置 xh 脚本默认更新通道；xh selfupdate show 查看两个通道的最新版
   xh nginx h2only [on|off]      Nginx 强制 HTTP/2 模式
   xh argo [status|on|off|update] Cloudflare Argo 穿透隧道管理
   xh warp [status|update] WARP 出站解锁流媒体与 AI
@@ -100,6 +103,7 @@ case "${1:-}" in
   guard)      cmd_guard ;;
   keepalive)  shift; cmd_keepalive "$@" ;;
   autoupdate) shift; cmd_autoupdate "$@" ;;
+  selfupdate|self-update) shift; cmd_selfupdate "$@" ;;
   minversion) shift; cmd_minversion "$@" ;;
   cdnh2)      shift; cmd_cdnh2 "$@" ;;
   cdnh3)      shift; cmd_cdnh3 "$@" ;;

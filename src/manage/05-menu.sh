@@ -197,6 +197,7 @@ _menu_define() {
     "软件更新中心：Xray / Nginx / acme.sh / geodata 等 (upgrade)::menu_choose MENU_UPGRADE"
     "更新 Xray-core 内核版本 (update)::menu_choose MENU_UPDATE"
     "Nginx 版本检查与升级编译 (nginx)::menu_choose MENU_NGINX"
+    "更新 xh 管理脚本：正式版 / 预览版 (selfupdate)::menu_choose MENU_SELFUPDATE"
     "保活自愈服务管理 (keepalive)::menu_onoff cmd_keepalive"
     "内核每周自动更新设置 (autoupdate)::menu_choose MENU_AUTOUPDATE"
     "执行一次异常守护检查 (guard)::cmd_guard")
@@ -213,6 +214,7 @@ _menu_define() {
     "查看全部组件版本与可更新项 (show)::cmd_upgrade show"
     "更新 Xray-core::cmd_upgrade xray"
     "更新 Nginx（重新编译）::cmd_upgrade nginx"
+    "更新 xh 管理脚本::cmd_upgrade script"
     "更新 acme.sh::cmd_upgrade acme"
     "更新 Xray geodata (geoip / geosite)::cmd_upgrade geodata"
     "更新 cloudflared::cmd_upgrade cloudflared"
@@ -222,12 +224,26 @@ _menu_define() {
   MENU_UPDATE=("更新 Xray-core"
     "最新正式版::cmd_update"
     "预览版 (pre)::cmd_update pre"
-    "指定版本号…::menu_ask 版本号(如26.10.29) cmd_update")
+    "指定版本号…::menu_ask 版本号(如26.10.29) cmd_update"
+    "默认通道设为正式版 (stable)::cmd_autoupdate stable"
+    "默认通道设为预览版 (pre)::cmd_autoupdate pre"
+    "查看当前通道与自动更新状态::cmd_autoupdate show")
 
   MENU_NGINX=("Nginx 版本管理"
     "查看状态::cmd_nginx show"
     "检查新版本::cmd_nginx check"
-    "升级::cmd_nginx update")
+    "升级（跟随当前通道）::cmd_nginx update"
+    "查看当前通道与两个通道的最新版::cmd_nginx channel"
+    "通道设为稳定版 (stable)::cmd_nginx channel stable"
+    "通道设为主线版 (mainline，默认)::cmd_nginx channel mainline")
+
+  MENU_SELFUPDATE=("更新 xh 管理脚本"
+    "更新到当前默认通道的最新版::cmd_selfupdate"
+    "更新到最新正式版 (stable)::cmd_selfupdate stable"
+    "更新到预览版 (pre，main 滚动构建)::cmd_selfupdate pre"
+    "查看版本与两个通道的最新版::cmd_selfupdate show"
+    "默认通道设为正式版 (stable)::cmd_selfupdate channel stable"
+    "默认通道设为预览版 (pre)::cmd_selfupdate channel pre")
 
   MENU_AUTOUPDATE=("Xray 内核自动更新"
     "查看状态::cmd_autoupdate show"

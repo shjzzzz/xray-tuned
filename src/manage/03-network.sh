@@ -882,7 +882,19 @@ def curl(port, url, body=False):
     code, tt = (lines[-1].split() + ["000", "0"])[:2]
     return code, float(tt), "\n".join(lines[:-1])
 
+def udp_listening(port):
+    r = subprocess.run(["ss", "-ulnH"], capture_output=True, text=True)
+    return any(len(l.split()) > 3 and l.split()[3].rsplit(":", 1)[-1] == str(port) for l in r.stdout.splitlines())
+
+def quic_node(p):
+    q = {k: v[0] for k, v in U.parse_qs(p.query).items()}
+    return p.scheme == "hysteria2" or "h3" in q.get("alpn", "").split(",")
+
 def run(idx, p, mode):
+    # loopback 把出站地址改成 127.0.0.1、端口不变。QUIC(UDP) 节点若本机没有该 UDP 端口的监听
+    # （例如 CDN-H3 的 UDP 443 只有防火墙转发、没有真实监听），连过去必然超时，不是服务故障，跳过。
+    if mode == "loopback" and quic_node(p) and not udp_listening(p.port or 443):
+        return "skip", f"本机无 UDP {p.port or 443} 监听，loopback 不适用（以 public 为准）"
     port = 31800 + idx
     ob = build(p, "127.0.0.1" if mode == "loopback" else p.hostname)
     ob["tag"] = "proxy"
@@ -929,19 +941,22 @@ if not nodes:
 w = max(len(n) for n, _ in nodes) + 2
 print(f"{'节点':<{w}}{'路径':<10}{'结果':<6}{'成功':>5}{'首包ms':>9}{'中位ms':>9}  出口 / 错误")
 print("-" * (w + 70))
-fails = i = 0
+fails = i = skips = 0
 for name, p in nodes:
     for m in modes:
         i += 1
         r, err = run(i, p, m)
-        if r:
+        if r == "skip":
+            skips += 1
+            print(f"{name:<{w}}{m:<10}\033[33mSKIP\033[0m  {'-':>5}{'-':>9}{'-':>9}  {err}", flush=True)
+        elif r:
             print(f"{name:<{w}}{m:<10}\033[32mPASS\033[0m  {r['n']:>3}/3{r['first']:>9.0f}{r['med']:>9.0f}  {r['ip']}", flush=True)
         else:
             fails += 1
             print(f"{name:<{w}}{m:<10}\033[31mFAIL\033[0m  {'0/3':>5}{'-':>9}{'-':>9}  {err}", flush=True)
 shutil.rmtree(TMP, ignore_errors=True)
 print("-" * (w + 70))
-print(f"共 {i} 项，失败 {fails} 项" + ("；失败项可先跑 xh diag 排查服务端" if fails else ""))
+print(f"共 {i - skips} 项，失败 {fails} 项" + (f"，跳过 {skips} 项" if skips else "") + ("；失败项可先跑 xh diag 排查服务端" if fails else ""))
 sys.exit(1 if fails else 0)
 PYPING
 }

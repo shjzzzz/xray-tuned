@@ -40,7 +40,7 @@ jobs:
       - name: bash -n 语法检查（源码与产物）
         run: |
           set -euo pipefail
-          for f in src/*.sh src/*/*.sh extensions/*/*.sh .github/scripts/*.sh dist/*.sh; do
+          for f in src/*.sh src/*/*.sh extensions/*/*.sh .github/scripts/*.sh dist/*.sh dist/xh; do
             [ -e "$f" ] || continue
             bash -n "$f" || { echo "语法错误: $f"; exit 1; }
           done
@@ -78,11 +78,22 @@ jobs:
       - name: Build QUIC H3 extension
         run: bash .github/scripts/build-quic-h3.sh
 
+      # main 分支推送：把版本号改成 <版本>-preview.<sha>，供「预览」通道（xh selfupdate pre）使用。
+      - name: Rebuild with preview version suffix (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: BUILD_VERSION_SUFFIX="-preview.${GITHUB_SHA::7}" bash .github/scripts/build-install.sh
+
+      # xh 自更新按 SHA256SUMS 校验下载内容
+      - name: Generate SHA256SUMS
+        run: cd dist && sha256sum install.sh install-xpadding.sh xh add-dual-cdn.sh add-dual-ip.sh add-quic.sh add-quic-h3.sh > SHA256SUMS
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
           name: installers
           path: |
+            dist/xh
+            dist/SHA256SUMS
             dist/install.sh
             dist/install-xpadding.sh
             dist/add-dual-cdn.sh
@@ -97,7 +108,24 @@ jobs:
           files: |
             dist/install.sh
             dist/install-xpadding.sh
+            dist/xh
+            dist/SHA256SUMS
             dist/add-dual-cdn.sh
             dist/add-dual-ip.sh
             dist/add-quic.sh
             dist/add-quic-h3.sh
+
+      # 滚动预览版：固定标签 preview，每次推送 main 删除重建，标记为 pre-release（不会成为 latest）。
+      - name: Publish rolling preview release (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release delete preview --cleanup-tag --yes || true
+          gh release create preview --prerelease --target "$GITHUB_SHA" \
+            --title "Preview (main ${GITHUB_SHA::7})" \
+            --notes "main 分支滚动预览版，每次推送自动刷新，未经发布验证。正式版请用 Latest release。通过 xh selfupdate pre 获取。" \
+            dist/install.sh dist/install-xpadding.sh dist/xh dist/SHA256SUMS \
+            dist/add-dual-cdn.sh dist/add-dual-ip.sh dist/add-quic.sh dist/add-quic-h3.sh

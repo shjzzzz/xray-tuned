@@ -102,11 +102,21 @@ mkdir -p "$OUT_DIR"
 # v4.1.0 起两个版本功能开关完全一致，只保留 install.sh 作为唯一产物；
 # install-xpadding.sh 保留同名输出，保证既有文档与用户的链接不失效。
 build_one "$OUT_DIR/install.sh"
+
+# 版本号只有一个来源：src/01-env.sh 的 PROJECT_VERSION。
+# BUILD_VERSION_SUFFIX 供 CI 构建 main 滚动预览版用（如 -preview.abc1234），正式版不设。
+BASE_VERSION=$(sed -n 's/^PROJECT_VERSION="\([^"]*\)"$/\1/p' "$ROOT_DIR/src/01-env.sh" | head -1)
+[[ -n "$BASE_VERSION" ]] || { echo "读取不到 src/01-env.sh 的 PROJECT_VERSION" >&2; exit 1; }
+FULL_VERSION="${BASE_VERSION}${BUILD_VERSION_SUFFIX:-}"
+if [[ -n "${BUILD_VERSION_SUFFIX:-}" ]]; then
+  sed -i "s|^PROJECT_VERSION=\"${BASE_VERSION}\"|PROJECT_VERSION=\"${FULL_VERSION}\"|" "$OUT_DIR/install.sh"
+  grep -q "^PROJECT_VERSION=\"${FULL_VERSION}\"" "$OUT_DIR/install.sh" || { echo "预览版本号注入失败" >&2; exit 1; }
+fi
 cp "$OUT_DIR/install.sh" "$OUT_DIR/install-xpadding.sh"
 
 # 生成干净的 xh 独立可执行管理脚本
 sed -n '/cat > "\$MANAGE_BIN" << .XHMANAGEEOF./,/^XHMANAGEEOF$/p' "$OUT_DIR/install.sh" | sed '1d;$d' > "$OUT_DIR/xh"
-sed -i 's|@@XH_VERSION@@|1.1.4|' "$OUT_DIR/xh"
+sed -i "s|@@XH_VERSION@@|${FULL_VERSION}|" "$OUT_DIR/xh"
 chmod +x "$OUT_DIR/xh"
 
 echo "Generated $OUT_DIR/install.sh, $OUT_DIR/install-xpadding.sh, and $OUT_DIR/xh"

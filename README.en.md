@@ -84,6 +84,10 @@ xh restart            # Gracefully restart Xray and Nginx services
 xh log xray           # Follow live Xray connection logs
 xh tuning on|off      # Enable / rollback system-level tuning (BBRv3 / Buffers / TFO)
 xh update             # Update Xray-core (stable channel with automated rollback)
+xh update pre         # Update to the Xray pre-release; `xh autoupdate stable|pre` sets the default channel
+xh nginx channel stable  # Nginx channel: stable branch / mainline (default); `xh nginx update` follows it
+xh selfupdate         # Update the xh manager script itself (replaces one file, SHA256-verified, old copy kept)
+xh selfupdate pre     # Update to the rolling main preview build; `xh selfupdate channel stable|pre` sets the default
 xh cert show|dnscf    # View cert status or switch to Cloudflare DNS-01 auto-renewal
 xh argo status|update # Cloudflare Argo Tunnel (cloudflared) status and 1-click kernel update
 xh warp status|update # Cloudflare WARP outbound status and dynamic credential rotation

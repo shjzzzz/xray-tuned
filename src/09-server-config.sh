@@ -828,6 +828,8 @@ info "写入 ${NODE_ENV_FILE} ..."
   printf 'FEATURE_TLS_PQ_VISION=%q\n'   "${FEATURE_TLS_PQ_VISION:-false}"
   printf 'FEATURE_REALITY_PQ_VISION=%q\n' "${FEATURE_REALITY_PQ_VISION:-false}"
   printf 'XRAY_CHANNEL=%q\n'   "${XRAY_CHANNEL:-stable}"
+  printf 'NGINX_CHANNEL=%q\n'  "${NGINX_CHANNEL:-mainline}"
+  printf 'XH_CHANNEL=%q\n'     "${XH_CHANNEL:-stable}"
   printf 'NOISE_EXP_PACKET=%q\n'       "${NOISE_EXP_PACKET:-<b 16030100><r 32><t><c><rd 8>}"
   printf 'NOISE_EXP_DELAY=%q\n'        "${NOISE_EXP_DELAY:-10-50}"
   if [[ "$FEATURE_XPADDING" == true ]]; then
