@@ -6,7 +6,8 @@ __pycache__/
 *.db-journal
 cache.db
 
-# Agent and assistant artifacts
-.agents/
+# Agent and assistant artifacts (keep shareable workspace skills tracked)
+.agents/*
+!.agents/skills/
 .claude/
 skills-lock.json
