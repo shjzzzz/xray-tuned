@@ -56,11 +56,9 @@ cmd_status() {
   printf '  %-32s %s\n' "机型 / 调优档位" "${_cores} 核 / ${_mem} MB / ${_arch} → ${_tier}"
   printf '  %-32s %s\n' "Xray policy.bufferSize" "${_buf:-未设置} KB"
   if [[ -f "$SYSCTL_CONF" ]]; then
-    printf '  %-32s %s\n' "调优配置文件" "$SYSCTL_CONF（已启用）"
-  elif [[ -f /etc/sysctl.d/99-sbbox.conf ]]; then
-    printf '  %-32s %s\n' "调优配置文件" "/etc/sysctl.d/99-sbbox.conf（已由 sbbox 启用生效）"
+    printf '  %-32s %s\n' "调优配置文件" "$SYSCTL_CONF（统一调优已启用：xh / sbbox 共享）"
   else
-    printf '  %-32s %s\n' "调优配置文件" "未启用（安装时自动开启，或手动 xh tuning on）"
+    printf '  %-32s %s\n' "调优配置文件" "未启用（可执行 xh tuning on 或 sbbox tune on 开启）"
   fi
   if [[ "$SERVICE_TYPE" == "systemd" ]] && svc_active xray; then
     local pid

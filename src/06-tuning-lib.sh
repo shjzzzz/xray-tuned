@@ -280,15 +280,24 @@ NICUNITEOF
 }
 
 remove_nic_tune() {
-  if [[ -f "/etc/systemd/system/${NIC_TUNE_UNIT}" ]]; then
-    systemctl disable "$NIC_TUNE_UNIT" >/dev/null 2>&1 || true
-    rm -f "/etc/systemd/system/${NIC_TUNE_UNIT}"
-    systemctl daemon-reload >/dev/null 2>&1 || true
-  fi
-  rm -f "$NIC_TUNE_BIN" "$NIC_TUNE_OPENRC"
+  local u
+  for u in unified-nic.service xray-xhttp-nic.service; do
+    if [[ -f "/etc/systemd/system/${u}" ]]; then
+      systemctl disable "$u" >/dev/null 2>&1 || true
+      rm -f "/etc/systemd/system/${u}"
+    fi
+  done
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  rm -f /usr/local/sbin/unified-nic-tune /etc/local.d/unified-nic.start "$NIC_TUNE_BIN" "$NIC_TUNE_OPENRC"
 }
 
 apply_system_tuning() {
+  load_unified_tuning
+  unified_tuning_on "xh"
+  return $?
+}
+
+_legacy_apply_system_tuning_unused() {
   local SYSCTL_APPLIED=() SYSCTL_SKIPPED=() TUNING_BBR_OK=false
   local MEM_MB CPU_CORES ARCH PAGE_SIZE MEM_PAGES
   local TUNE_TIER SOCK_MEM_MAX TCP_MEM_MAX NETDEV_BACKLOG CONNTRACK_MAX

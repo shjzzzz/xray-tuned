@@ -151,7 +151,7 @@ _menu_define() {
     "🔌 端口占用与冲突检测 (portconflict)::cmd_portconflict")
 
   MENU_NET=("[3] 系统网络与流控调优"
-    "系统层流控调优 (BBRv3 + FQ + 128MB缓冲区)::menu_onoff cmd_tuning"
+    "统一本机与网络流控调优 (BBRv3 + FQ + ZRAM + 系统优化)::menu_onoff cmd_tuning"
     "TCP Brutal 极速加速模式与速率调节 (brutal)::menu_choose MENU_BRUTAL"
     "TCP ECN 显式拥塞通知开关 (ecn)::menu_onoff cmd_ecn"
     "客户端本地网络调优指南 (tuning client)::menu_choose MENU_TUNE_CLIENT")

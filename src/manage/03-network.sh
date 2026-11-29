@@ -2,46 +2,8 @@
 # 网络流控、诊断、性能审计与节点测速
 # ==================================================
 cmd_conflict() {
-  local ours="99-xray-xhttp.conf" d=/etc/sysctl.d
-  echo -e "${CYAN}[+] sysctl 配置冲突检测${NC}"
-  [[ -f "$SYSCTL_CONF" ]] || { info "本项目未写入 sysctl（系统层调优关闭），无冲突可言"; echo ""; return 0; }
-
-  local ourkeys conflict=0
-  ourkeys=$(sed 's/#.*//; s/=.*//; s/[[:space:]]//g' "$SYSCTL_CONF" | grep -E '^[a-z]' | sort -u)
-
-  for f in "$d"/*.conf; do
-    [[ -f "$f" ]] || continue
-    local base; base=$(basename "$f")
-    [[ "$base" == "$ours" ]] && continue
-    local dup; dup=$(sed 's/#.*//; s/=.*//; s/[[:space:]]//g' "$f" | grep -E '^[a-z]' | sort -u |
-                     comm -12 - <(echo "$ourkeys") 2>/dev/null)
-    [[ -z "$dup" ]] && continue
-    conflict=1
-    if [[ "$base" > "$ours" ]]; then
-      echo -e "  ${RED}[!!]${NC} $base 排在本项目之后，会**覆盖**以下参数："
-    else
-      echo -e "  ${YELLOW}[--]${NC} $base 与本项目重叠，但排序在前，被本项目覆盖（当前无害）："
-    fi
-    echo "$dup" | sed 's/^/         /'
-  done
-  [[ "$conflict" -eq 0 ]] && echo -e "  ${GREEN}[OK]${NC}   未发现与其它 sysctl 文件的参数重叠"
-
-  # 不会被加载的残留（systemd-sysctl 只读 *.conf）
-  local junk; junk=$(ls "$d" 2>/dev/null | grep -vE '\.conf$|^README' || true)
-  if [[ -n "$junk" ]]; then
-    echo ""
-    echo -e "  ${YELLOW}[--]${NC} 以下文件不以 .conf 结尾，systemd-sysctl 不会加载（仅占位，可自行清理）："
-    echo "$junk" | sed 's/^/         /'
-    echo "         清理: mkdir -p /root/sysctl-backup && mv /etc/sysctl.d/*.disabled.* /etc/sysctl.d/*.bak /root/sysctl-backup/"
-  fi
-
-  echo ""
-  echo -e "  ${CYAN}实际生效值（以内核为准，与文件内容无关）${NC}"
-  for k in net.core.somaxconn net.core.netdev_max_backlog net.ipv4.tcp_max_syn_backlog \
-           net.core.rmem_max net.ipv4.tcp_congestion_control net.core.default_qdisc; do
-    printf '    %-36s %s\n' "$k" "$(sysctl -n "$k" 2>/dev/null || echo n/a)"
-  done
-  echo ""
+  load_unified_tuning
+  unified_conflict_check
 }
 
 # UDP / HTTP3 节点连不上时的自检。
@@ -429,78 +391,17 @@ cmd_diag() {
 cmd_tuning() {
   case "${1:-show}" in
     show)
-      local _mem _buf_mb _cap_mb
-      _mem=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)
-      if   [[ "$_mem" -ge 4096  ]]; then _buf_mb=64; _cap_mb=64;
-      elif [[ "$_mem" -ge 1536  ]]; then _buf_mb=32; _cap_mb=32;
-      else _buf_mb=16; _cap_mb=16; fi
-
-      echo -e "${CYAN}[+] 流控状态摘要${NC}"
-      echo -e "  推荐缓冲区：             ${GREEN}${_buf_mb}MB${NC}"
-      echo -e "  内存保护上限：           ${GREEN}${_cap_mb}MB${NC}"
-      echo -e "  队列算法：               ${GREEN}$(sysctl -n net.core.default_qdisc 2>/dev/null || echo n/a)${NC}"
-      echo -e "  拥塞控制：               ${GREEN}$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo n/a)${NC}"
-      printf '  %-32s %s\n' "  └─ BBR 版本" "$(detect_bbr_version)"
-      echo -e "  tcp_wmem:                 ${GREEN}$(sysctl -n net.ipv4.tcp_wmem 2>/dev/null || echo n/a)${NC}"
-      echo -e "  tcp_rmem:                 ${GREEN}$(sysctl -n net.ipv4.tcp_rmem 2>/dev/null || echo n/a)${NC}"
-      echo -e "  tcp_limit_output_bytes:   ${GREEN}$(sysctl -n net.ipv4.tcp_limit_output_bytes 2>/dev/null || echo n/a)${NC}"
-      echo -e "  tcp_slow_start_after_idle: ${GREEN}$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo n/a)${NC}"
-      echo ""
-
-      if [[ -f "$SYSCTL_CONF" ]]; then
-        echo -e "${CYAN}[+] ${SYSCTL_CONF}${NC}"
-        cat "$SYSCTL_CONF"
-      elif [[ -f /etc/sysctl.d/99-sbbox.conf ]]; then
-        echo -e "${CYAN}[+] /etc/sysctl.d/99-sbbox.conf（已由 sbbox 启用生效）${NC}"
-        cat /etc/sysctl.d/99-sbbox.conf
-      else
-        info "系统层调优未开启。安装时默认自动执行（跳过用 FEATURE_AUTO_TUNING=false），也可手动 ${MANAGE_CMD} tuning on"
-      fi
-      [[ -f "$LIMITS_CONF" ]] && { echo ""; echo -e "${CYAN}[+] ${LIMITS_CONF}${NC}"; cat "$LIMITS_CONF"; }
+      load_unified_tuning
+      unified_tuning_show
       return 0
       ;;
     on)
-      [[ -f "$SYSCTL_CONF" ]] && { info "系统层调优已处于开启状态（重跑请先 ${MANAGE_CMD} tuning off）"; return 0; }
-      # v2.0.0：调优逻辑内联在本命令里，不再需要重跑安装脚本。
-      # 全部 best-effort，逐项能力探测（BBR / 只读 sysctl / limits.d 是否存在），
-      # 任何一项失败只 warn，不影响已经跑通的节点。
-      apply_system_tuning
+      load_unified_tuning
+      unified_tuning_on "xh"
       ;;
     off)
-      rm -f "$SYSCTL_CONF" "$LIMITS_CONF" /etc/modules-load.d/xray-xhttp-conntrack.conf
-      # v4.9.44：网卡运行时参数的开机重设（xray-xhttp-nic.service）一并移除；
-      # 当前的 fq / initcwnd 保持到下次重启，与 sysctl 的回滚方式一致。
-      remove_nic_tune
-      # v4.7.3：只删本项目自己的 drop-in。用户手工加固的 override.conf 一律不动
-      # ——除非它的内容与旧版生成物逐字一致（说明是本项目留下的，用户没改过）。
-      # 旧实现无条件 rm override.conf，会连用户的 Restart=always / OOMScoreAdjust
-      # 一起删掉，且不留任何提示。
-      local d kept_user=0
-      for d in /etc/systemd/system/xray.service.d /etc/systemd/system/nginx.service.d /etc/systemd/system/hysteria-server.service.d /etc/systemd/system/sing-box.service.d; do
-        rm -f "${d}/10-xray-xhttp.conf"
-        if [[ -f "${d}/override.conf" ]]; then
-          if [[ "$(grep -vE '^\s*(#|$)' "${d}/override.conf" | tr -d '[:space:]')" \
-                == "[Service]LimitNOFILE=1048576LimitNPROC=infinity" ]]; then
-            rm -f "${d}/override.conf"
-          else
-            kept_user=1
-          fi
-        fi
-        rmdir "$d" 2>/dev/null || true
-      done
-      [[ "$kept_user" -eq 1 ]] && \
-        warn "你自己修改过的 override.conf 已保留（本命令只移除本项目写入的 10-xray-xhttp.conf）"
-      # 与 fs.nr_open 对齐用的 DefaultLimitNOFILE drop-in 也一并移除（见
-      # align_default_nofile）。删掉后 systemd 回到 /etc/systemd/system.conf 的值。
-      if [[ -f /etc/systemd/system.conf.d/10-xray-xhttp-nofile.conf ]]; then
-        rm -f /etc/systemd/system.conf.d/10-xray-xhttp-nofile.conf
-        rmdir /etc/systemd/system.conf.d 2>/dev/null || true
-        systemctl daemon-reexec >/dev/null 2>&1 || true
-      fi
-      [[ "$SERVICE_TYPE" == "systemd" ]] && systemctl daemon-reload >/dev/null 2>&1
-      sysctl --system >/dev/null 2>&1 || true
-      info "已移除本项目写入的全部调优配置"
-      warn "已生效的运行时内核参数需重启系统才能完全恢复默认值"
+      load_unified_tuning
+      unified_tuning_off
       ;;
     client)
       show_client_tuning "${2:-all}"
@@ -640,63 +541,8 @@ cmd_brutal() {
 
 # 健康检查：服务掉线则拉起（由 cron 每 5 分钟调用）
 cmd_ecn() {
-  local action="${1:-show}"
-  case "$action" in
-    show|status)
-      echo ""
-      echo -e "${CYAN}=== TCP ECN (Explicit Congestion Notification) 状态 ===${NC}"
-      local cur_ecn cur_fallback
-      cur_ecn=$(sysctl -n net.ipv4.tcp_ecn 2>/dev/null || echo "n/a")
-      cur_fallback=$(sysctl -n net.ipv4.tcp_ecn_fallback 2>/dev/null || echo "n/a")
-      if [[ "$cur_ecn" == "1" ]]; then
-        echo -e "  当前状态:       ${GREEN}已开启 (1 - 主动双向协商)${NC}"
-      elif [[ "$cur_ecn" == "2" ]]; then
-        echo -e "  当前状态:       ${YELLOW}被动协商 (2 - 仅响应对端 ECN 请求)${NC}"
-      else
-        echo -e "  当前状态:       ${RED}已关闭 (0)${NC}"
-      fi
-      echo -e "  自动回退黑洞:   ${cur_fallback} (1=开启，遇到不支持 ECN 的坏中间盒自动回退)"
-      local ce_stat
-      ce_stat=$(nstat -az 2>/dev/null | grep -iE 'DeliveredCE|InCEPkts' | awk '{printf "%s: %s  ", $1, $2}')
-      echo -e "  路径 CE 标记:   ${ce_stat:-无记录或0}"
-      echo ""
-      echo -e "说明："
-      echo -e "  • ECN 允许网络路由器在缓冲区打满前向 TCP 端点标记拥塞（CE 标记），避免直接丢包。"
-      echo -e "  • 配合当前主机的 BBRv3 内核，可实现极低抖动拥塞控制响应。"
-      echo -e "  • 快捷命令:"
-      echo -e "      ${MANAGE_CMD} ecn on       # 开启主动双向 ECN 协商 (tcp_ecn=1)"
-      echo -e "      ${MANAGE_CMD} ecn off      # 关闭 ECN 协商 (tcp_ecn=0)"
-      echo ""
-      ;;
-    on)
-      info "正在开启 TCP ECN..."
-      try_sysctl net.ipv4.tcp_ecn 1 || sysctl -w net.ipv4.tcp_ecn=1 >/dev/null 2>&1 || true
-      try_sysctl net.ipv4.tcp_ecn_fallback 1 || sysctl -w net.ipv4.tcp_ecn_fallback=1 >/dev/null 2>&1 || true
-      if [[ -f "$SYSCTL_CONF" ]]; then
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn[[:space:]]*=.*/net.ipv4.tcp_ecn = 1/' "$SYSCTL_CONF" 2>/dev/null || true
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn_fallback[[:space:]]*=.*/net.ipv4.tcp_ecn_fallback = 1/' "$SYSCTL_CONF" 2>/dev/null || true
-      fi
-      if [[ -f "/etc/sysctl.d/99-sbbox.conf" ]]; then
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn[[:space:]]*=.*/net.ipv4.tcp_ecn = 1/' "/etc/sysctl.d/99-sbbox.conf" 2>/dev/null || true
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn_fallback[[:space:]]*=.*/net.ipv4.tcp_ecn_fallback = 1/' "/etc/sysctl.d/99-sbbox.conf" 2>/dev/null || true
-      fi
-      info "TCP ECN 已成功开启 (net.ipv4.tcp_ecn=1, tcp_ecn_fallback=1)！"
-      ;;
-    off)
-      info "正在关闭 TCP ECN..."
-      try_sysctl net.ipv4.tcp_ecn 0 || sysctl -w net.ipv4.tcp_ecn=0 >/dev/null 2>&1 || true
-      if [[ -f "$SYSCTL_CONF" ]]; then
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn[[:space:]]*=.*/net.ipv4.tcp_ecn = 0/' "$SYSCTL_CONF" 2>/dev/null || true
-      fi
-      if [[ -f "/etc/sysctl.d/99-sbbox.conf" ]]; then
-        sed -i -E 's/^#?net\.ipv4\.tcp_ecn[[:space:]]*=.*/net.ipv4.tcp_ecn = 0/' "/etc/sysctl.d/99-sbbox.conf" 2>/dev/null || true
-      fi
-      info "TCP ECN 已关闭 (net.ipv4.tcp_ecn=0)！"
-      ;;
-    *)
-      echo "用法: ${MANAGE_CMD} ecn [show|on|off]"
-      ;;
-  esac
+  load_unified_tuning
+  unified_ecn_cmd "${1:-show}" "${MANAGE_CMD:-xh}"
 }
 
 # ---------- nginx 更新（v4.9.47：每周只提醒，手动更新并校验 PGP 签名）----------
@@ -1158,15 +1004,15 @@ sub "调优状态（判读全文的前提）"
 # v2.0.0 起 node.env 不再记录调优字段，唯一可信的判据是这两个文件是否存在——
 # 它们只由 `xh tuning on` 创建，`xh tuning off` 删除。
 TUNED=no
-[[ -f /etc/sysctl.d/99-xray-xhttp.conf ]] && TUNED=yes
+[[ -f /etc/sysctl.d/99-unified-tuning.conf ]] && TUNED=yes
 if [[ "$TUNED" == yes ]]; then
-  kv "xh tuning" "已开启 —— 第 1 节的内核参数含本项目写入的值"
+  kv "xh / sbbox 统一调优" "已开启 —— 第 1 节的内核参数含统一调优写入的值"
 else
-  kv "xh tuning" "未开启 —— 第 1 节全是系统默认值，第 5 节无 policy/sockopt（预期状态）"
+  kv "xh / sbbox 统一调优" "未开启 —— 第 1 节全是系统默认值，第 5 节无 policy/sockopt（预期状态）"
 fi
 
 sub "本项目写入的调优文件"
-for f in /etc/sysctl.d/99-xray-xhttp.conf /etc/security/limits.d/99-xray-xhttp.conf; do
+for f in /etc/sysctl.d/99-unified-tuning.conf /etc/security/limits.d/99-unified-tuning.conf; do
   if [[ -f "$f" ]]; then
     echo "[存在] $f"
     sed 's/^/    /' "$f"

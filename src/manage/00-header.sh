@@ -44,8 +44,14 @@ MANAGE_CMD="xh"
 STATE_DIR="/etc/xhttp-cdn"
 NODE_ENV_FILE="${STATE_DIR}/node.env"
 SUB_TOKEN_FILE="${STATE_DIR}/sub_token"
-SYSCTL_CONF="/etc/sysctl.d/99-xray-xhttp.conf"
-LIMITS_CONF="/etc/security/limits.d/99-xray-xhttp.conf"
+SYSCTL_CONF="/etc/sysctl.d/99-unified-tuning.conf"
+LIMITS_CONF="/etc/security/limits.d/99-unified-tuning.conf"
+UNIFIED_TUNING_LIB="/usr/local/lib/unified-tuning.sh"
+load_unified_tuning() {
+  [[ -r "$UNIFIED_TUNING_LIB" ]] || fail "未找到统一调优库: ${UNIFIED_TUNING_LIB}"
+  # shellcheck source=/usr/local/lib/unified-tuning.sh
+  . "$UNIFIED_TUNING_LIB"
+}
 XRAY_BIN="/usr/local/bin/xray"
 XRAY_CONF="/usr/local/etc/xray/config.json"
 CRON_TAG="# xray-xhttp"
