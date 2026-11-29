@@ -145,17 +145,16 @@ fi
 AUTO=${AUTO:-0}
 
 # ==================================================
-# 节点集：默认 8 条核心节点（与实机当前一致），全部由 Xray 单核心提供
+# 节点集：默认 6 条主力节点（与实机当前一致），全部由 Xray 单核心提供
 # ==================================================
 #   1. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768
-#   2. VLESS-REALITY+PQ+Vision       直连 TCP 443，REALITY + ML-KEM-768
-#   3. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3
-#   4. VLESS-XHTTP-Direct-H2         直连 TCP 8445，h2
+#   2. VLESS-XHTTP-CDN-H3            经 CDN 的 QUIC/h3（Mihomo「H3 优先」故障转移组首选）
+#   3. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离
+#   4. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3
 #   5. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3
-#   6. Hysteria2-Salamander-Direct  直连 UDP 随机高端口，salamander 混淆
-#   7. VLESS-Reality-Vision-Direct   直连 TCP 443，xtls-rprx-vision 零拷贝直通
-#   8. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离
-# 备用（默认关闭）：CDN-H2、CDN-H3、上下行分离、MASQUE 等。
+#   6. Hysteria2-Salamander-Direct   直连 UDP 随机高端口，salamander 混淆
+# 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：VLESS-Reality-Up-CDN-Down（xh split reality-up on）、
+# VLESS-REALITY+PQ+Vision、VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
 #
 FEATURE_H3_DIRECT=${FEATURE_H3_DIRECT:-true}
 # v4.9.78 起 Hysteria2 重新默认安装（与本机当前节点集一致）；不需要时 FEATURE_HY2=false，或装好后 xh hy2 off。
@@ -196,9 +195,9 @@ FEATURE_REALITY_SPX=${FEATURE_REALITY_SPX:-true}
 # 默认关闭（本机节点集不含它）；需要时 FEATURE_H2_DIRECT=true 或装好后 xh h2direct on。
 FEATURE_H2_DIRECT=${FEATURE_H2_DIRECT:-false}
 
-# FEATURE_REALITY_UP_CDN_DOWN（默认开启，与当前实机节点集一致；关闭用 FEATURE_REALITY_UP_CDN_DOWN=false 或 xh split reality-up off）：上下行分离节点
+# FEATURE_REALITY_UP_CDN_DOWN（默认关闭，当前实机节点集不含它；需要时 FEATURE_REALITY_UP_CDN_DOWN=true 或装好后 xh split reality-up on）：上下行分离节点
 # VLESS-Reality-Up-CDN-Down（上行 Reality 直连 443 / 下行 CDN H2 443）。
-FEATURE_REALITY_UP_CDN_DOWN=${FEATURE_REALITY_UP_CDN_DOWN:-true}
+FEATURE_REALITY_UP_CDN_DOWN=${FEATURE_REALITY_UP_CDN_DOWN:-false}
 FEATURE_UP_CDN_DOWN_MIHOMO=${FEATURE_UP_CDN_DOWN_MIHOMO:-${FEATURE_REALITY_UP_CDN_DOWN}}
 
 # FEATURE_CDN_UP_REALITY_DOWN（默认关闭，可用 FEATURE_CDN_UP_REALITY_DOWN=true 或 xh split cdn-up on 开启）：反向的上下行分离节点
