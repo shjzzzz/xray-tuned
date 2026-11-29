@@ -113,8 +113,10 @@ if local_cert_meta=$(detect_install_cert); then
   _desc="${_rest#*:}"
   info "检测到可复用有效证书（${_desc}），自动复用并部署，跳过重新申请"
   mkdir -p /etc/ssl/private
-  cp -f "$_c" /etc/ssl/private/fullchain.cer
-  cp -f "$_k" /etc/ssl/private/private.key
+  # 重装时可复用的证书往往就是已部署的 /etc/ssl/private/ 本身；此时 cp 会报
+  # "are the same file" 并在 set -e 下直接中断安装，所以源与目标是同一文件就跳过。
+  [[ "$_c" -ef /etc/ssl/private/fullchain.cer ]] || cp -f "$_c" /etc/ssl/private/fullchain.cer
+  [[ "$_k" -ef /etc/ssl/private/private.key ]] || cp -f "$_k" /etc/ssl/private/private.key
   chmod 644 /etc/ssl/private/fullchain.cer 2>/dev/null || true
   chmod 640 /etc/ssl/private/private.key 2>/dev/null || true
   chown root:xray /etc/ssl/private/private.key 2>/dev/null || true
