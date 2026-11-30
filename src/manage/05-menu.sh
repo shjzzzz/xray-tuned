@@ -283,7 +283,7 @@ cmd_menu() {
     echo -e "  ${RED}[7]${NC} 卸载与清理 (Uninstall)"
     echo -e "  ${YELLOW}[0]${NC} 退出终端 (Exit)"
     echo -e "${CYAN}----------------------------------------------------------------${NC}"
-    echo -e "  快捷直达: 11(状态) 12(节点) 13(订阅) 14(重启) 15(日志) 16(测速) 17(后量子PQ)"
+    echo -e "  快捷直达: 11(状态) 12(节点) 13(订阅) 14(重启) 15(日志) 16(测速) 17(后量子PQ) 18(更新Xray) 19(更新Nginx) 20(更新中心)"
     read -rp "请选择操作分类 [0-7] 或快捷数字: " choice || break
 
     case "$choice" in
@@ -308,6 +308,9 @@ cmd_menu() {
       15) cmd_log xray ;;
       16) cmd_bench ;;
       17) cmd_pq show ;;
+      18) cmd_update ;;
+      19) cmd_nginx update ;;
+      20) menu_choose MENU_UPGRADE ;;
       *)
         warn "无效选择"
         ;;
