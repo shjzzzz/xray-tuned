@@ -22,12 +22,12 @@ proxies:
     xhttp-opts:
       host: ${CDN_DOMAIN}
       path: ${XHTTP_PATH}
-      mode: auto${MIHOMO_XPADDING_XHTTP_BLOCK}${MIHOMO_SC_MIN_POSTS_BLOCK}
+      mode: stream-up${MIHOMO_XPADDING_XHTTP_BLOCK}${MIHOMO_SC_MIN_POSTS_BLOCK}
       reuse-settings:
-        max-concurrency: "16-32"
+        max-connections: "16"
         c-max-reuse-times: "0"
-        h-max-request-times: "600-900"
-        h-max-reusable-secs: "1800-3000"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
+        h-max-request-times: "200-400"
+        h-max-reusable-secs: "600-1200"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
   #>>FEATURE_TLS_PQ_XHTTP
 
   #<<FEATURE_REALITY_PQ_VISION

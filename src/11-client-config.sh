@@ -170,7 +170,11 @@ else
   XPAD_CDN_EXTRA_ENC="%7B%22scMinPostsIntervalMs%22%3A${XHTTP_SC_MIN_POSTS_MS}%2C${XMUX_CDN_ENC}%7D"
   MIHOMO_XPADDING_XHTTP_BLOCK=""
   MIHOMO_XPADDING_DOWNLOAD_BLOCK=""
-  MIHOMO_SC_MIN_POSTS_BLOCK=""
+  MIHOMO_SC_MIN_POSTS_BLOCK=$(cat <<EOF
+
+      sc-min-posts-interval-ms: ${XHTTP_SC_MIN_POSTS_MS}
+EOF
+)
   MIHOMO_REUSE_KEEPALIVE_XHTTP=$(cat <<EOF
 
         h-keep-alive-period: 15
@@ -278,7 +282,7 @@ fi
 # 直连入站只收 stream-up。
 # 10 大核心节点之三大后量子 (ML-KEM-768) 节点（默认开启）
 if [[ "${FEATURE_TLS_PQ_XHTTP:-true}" == true ]]; then
-  TLS_PQ_XHTTP_NODE_LINE="vless://${UUID2}@${CDN_CONNECT_ADDR}:443?encryption=none&security=tls&sni=${CDN_DOMAIN}&fp=chrome&alpn=h2&insecure=0&allowInsecure=0&type=xhttp&host=${CDN_DOMAIN}&path=${XHTTP_PATH}&mode=auto&extra=%7B%22scMinPostsIntervalMs%22%3A${XHTTP_SC_MIN_POSTS_MS}%2C${XMUX_CDN_ENC}%7D&packetEncoding=xudp#VLESS-TLS+PQ+XHTTP+CDN"
+  TLS_PQ_XHTTP_NODE_LINE="vless://${UUID2}@${CDN_CONNECT_ADDR}:443?encryption=none&security=tls&sni=${CDN_DOMAIN}&fp=chrome&alpn=h2&insecure=0&allowInsecure=0&type=xhttp&host=${CDN_DOMAIN}&path=${XHTTP_PATH}&mode=stream-up&extra=%7B%22scMinPostsIntervalMs%22%3A${XHTTP_SC_MIN_POSTS_MS}%2C${XMUX_CDN_ENC}%7D&packetEncoding=xudp#VLESS-TLS+PQ+XHTTP+CDN"
 else
   TLS_PQ_XHTTP_NODE_LINE=""
 fi
