@@ -149,16 +149,16 @@ fi
 AUTO=${AUTO:-0}
 
 # ==================================================
-# 节点集：默认 6 条主力节点（与实机当前一致），全部由 Xray 单核心提供
+# 节点集：默认 5 条主力节点（与实机当前一致），全部由 Xray 单核心提供
 # ==================================================
-#   1. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768
-#   2. VLESS-XHTTP-CDN-H3            经 CDN 的 QUIC/h3（Mihomo「H3 优先」故障转移组首选）
-#   3. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离
-#   4. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3
-#   5. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3
-#   6. Hysteria2-Salamander-Direct   直连 UDP 随机高端口，salamander 混淆
-# 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：VLESS-Reality-Up-CDN-Down（xh split reality-up on）、
-# VLESS-REALITY+PQ+Vision、VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
+#   1. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768 + stream-up
+#   2. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离
+#   3. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3
+#   4. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3
+#   5. Hysteria2-Salamander-Direct   直连 UDP 随机高端口，salamander 混淆
+# 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：VLESS-XHTTP-CDN-H3（xh cdnh3 on）、
+# VLESS-Reality-Up-CDN-Down（xh split reality-up on）、VLESS-REALITY+PQ+Vision、
+# VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
 #
 FEATURE_H3_DIRECT=${FEATURE_H3_DIRECT:-true}
 # v4.9.78 起 Hysteria2 重新默认安装（与本机当前节点集一致）；不需要时 FEATURE_HY2=false，或装好后 xh hy2 off。
@@ -179,8 +179,8 @@ HY2_PORT=${HY2_PORT:-}
 # FEATURE_CDN_H2：是否生成经 CDN 的 TCP(h2) 节点 VLESS-XHTTP-CDN-H2（默认关闭；需要开启时 FEATURE_CDN_H2=true 或装好后 xh cdnh2 on）。
 FEATURE_CDN_H2=${FEATURE_CDN_H2:-false}
 
-# FEATURE_CDN_H3：是否生成经 CDN 的 QUIC(h3) 节点 VLESS-XHTTP-CDN-H3（默认开启，需 Cloudflare 开启 HTTP/3；关闭用 FEATURE_CDN_H3=false 或 xh cdnh3 off）。
-FEATURE_CDN_H3=${FEATURE_CDN_H3:-true}
+# FEATURE_CDN_H3：是否生成经 CDN 的 QUIC(h3) 节点 VLESS-XHTTP-CDN-H3（默认关闭，需 Cloudflare 开启 HTTP/3；开启用 FEATURE_CDN_H3=true 或 xh cdnh3 on）。
+FEATURE_CDN_H3=${FEATURE_CDN_H3:-false}
 
 # FEATURE_BLOCK_CN / FEATURE_BLOCK_ADS（v4.9.53，默认关闭）：出站屏蔽回国 IP（geoip:cn）/ 广告域名
 # （geosite:category-ads-all），参考 zxcvos/Xray-script 的可选规则。运行期用 xh block cn|ads on|off 切换。
