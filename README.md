@@ -93,6 +93,7 @@ xh update pre           # 更新到 Xray 预览版（Pre-release）；xh autoupd
 xh nginx channel stable # Nginx 通道：stable 稳定版分支 / mainline 主线版（默认）；xh nginx update 跟随通道升级
 xh selfupdate           # 更新 xh 管理脚本自身（只换这一个文件，校验 SHA256，旧版留备份）
 xh selfupdate pre       # 更新到 main 滚动预览版；xh selfupdate channel stable|pre 设置默认通道
+xh upgrade              # 软件更新中心：查看 Xray / Nginx / acme.sh / cloudflared / Node.js / cf 等版本；xh upgrade node|cf|all 逐项或一键更新
 
 # === 5. Cloudflare 扩展与隧道生态 ===
 xh argo status|on|off   # Cloudflare Argo 隧道 (cloudflared) 状态查看、绑定与开关

@@ -536,8 +536,61 @@ upgrade_show() {
   upgrade_row "acme.sh" "$cur" "$(upgrade_gh_latest acmesh-official/acme.sh)"
   cur=""; [[ -x "$ARGO_BIN" ]] && cur=$("$ARGO_BIN" --version 2>/dev/null | grep -o '[0-9]\{4\}\.[0-9.]*' | head -1)
   [[ -n "$cur" ]] && upgrade_row "cloudflared" "$cur" "$(upgrade_gh_latest cloudflare/cloudflared)"
+  if command -v node >/dev/null 2>&1; then
+    cur=$(node -v 2>/dev/null); upgrade_row "Node.js" "${cur#v}" "$(upgrade_node_latest)"
+  fi
+  if command -v cf >/dev/null 2>&1; then
+    cur=$(cf --version 2>/dev/null | grep -o '[0-9][0-9A-Za-z.+-]*' | head -1)
+    upgrade_row "cf CLI" "$cur" "$(upgrade_cf_latest)"
+  fi
   upgrade_row "xh 脚本" "${XH_VERSION:-}" "$(upgrade_gh_latest "$(xh_repo)")"
   printf '  %-14s %s\n' "geodata" "$([[ -f $geo ]] && date -r "$geo" +%F || echo 未安装)（更新：${MANAGE_CMD} upgrade geodata）"
+}
+
+upgrade_node_latest() {  # nodejs.org 最新正式版：只取纯数字 X.Y.Z（index.json 里首项可能是 alpha/rc，必须排除），去掉前缀 v
+  curl -fsSL --max-time 15 https://nodejs.org/dist/index.json 2>/dev/null \
+    | grep -oE '"version" *: *"v[0-9]+\.[0-9]+\.[0-9]+"' | head -1 | cut -d'"' -f4 | sed 's/^v//'
+}
+
+upgrade_cf_latest() {  # npm 上 cf 的最新版本
+  command -v npm >/dev/null 2>&1 || return 0
+  npm view cf version 2>/dev/null | head -1
+}
+
+# Node.js：只接管 fnm 管理的 Node（安装最新正式版 → 设为默认 → 删除 fnm 里的旧版本）。
+# 系统包管理器 / nvm 安装的 Node 不动，给出提示。$1 = 1 表示免确认。
+upgrade_node() {
+  local yes="$1" fnm_bin latest a v cur had_cf=0
+  command -v node >/dev/null 2>&1 || { info "未安装 Node.js，跳过"; return 0; }
+  fnm_bin=$(command -v fnm || true)
+  [[ -n "$fnm_bin" ]] || { [[ -x "${FNM_DIR:-/root/.local/share/fnm}/fnm" ]] && fnm_bin="${FNM_DIR:-/root/.local/share/fnm}/fnm"; }
+  [[ -n "$fnm_bin" ]] || { warn "Node.js 不是 fnm 管理的，请用系统包管理器或 nvm 更新"; return 1; }
+  latest=$(upgrade_node_latest)
+  [[ -n "$latest" ]] || { warn "无法获取 Node.js 最新版本"; return 1; }
+  cur=$(node -v 2>/dev/null); cur="${cur#v}"
+  if [[ "$cur" == "$latest" ]]; then info "Node.js 已是最新 (v${latest})"; return 0; fi
+  if [[ "$yes" != 1 ]]; then
+    read -rp "安装 Node.js v${latest} 并设为默认，同时删除 fnm 里的旧版本？[y/N] " a
+    [[ "${a,,}" == "y" ]] || { info "已取消"; return 0; }
+  fi
+  command -v cf >/dev/null 2>&1 && had_cf=1
+  "$fnm_bin" install "v${latest}" && "$fnm_bin" default "v${latest}" || { warn "Node.js 安装失败，保持原状"; return 1; }
+  for v in $("$fnm_bin" list | awk '{print $2}' | grep '^v'); do
+    [[ "$v" == "v${latest}" ]] || "$fnm_bin" uninstall "$v" >/dev/null 2>&1 || true
+  done
+  hash -r 2>/dev/null || true
+  info "Node.js 已更新到 v${latest}"
+  # fnm 的全局 npm 包按 Node 版本隔离，换版本后 cf 会丢，装回来
+  if [[ $had_cf == 1 ]]; then upgrade_cf || true; fi
+}
+
+# cf CLI（Cloudflare 官方，需要 Node >= 22）：npm 全局安装的最新版
+upgrade_cf() {
+  command -v cf >/dev/null 2>&1 || { info "未安装 cf CLI，跳过"; return 0; }
+  command -v npm >/dev/null 2>&1 || { warn "未找到 npm，无法更新 cf"; return 1; }
+  info "更新 cf CLI（npm i -g cf@latest）..."
+  npm i -g cf@latest >/dev/null 2>&1 || { warn "cf 更新失败"; return 1; }
+  info "cf CLI 当前版本: $(cf --version 2>/dev/null | head -1)"
 }
 
 upgrade_geodata() {
@@ -590,17 +643,19 @@ cmd_upgrade() {
     cloudflared|argo)
       [[ -x "$ARGO_BIN" ]] || { info "未安装 cloudflared，跳过"; return 0; }
       cmd_argo_update ;;
+    node|nodejs) upgrade_node "$yes" ;;
+    cf) upgrade_cf ;;
     deps) upgrade_deps "$yes" ;;
     all)
       local c failed=()
-      for c in xray nginx acme geodata cloudflared deps; do
+      for c in xray nginx acme geodata cloudflared node cf deps; do
         echo -e "${CYAN}--- 更新 ${c} ---${NC}"
         # 子 shell 隔离：组件内部的 fail（exit）只终止该项，不拖垮整批
         if [[ $yes == 1 ]]; then ( cmd_upgrade "$c" -y ) || failed+=("$c"); else ( cmd_upgrade "$c" ) || failed+=("$c"); fi
       done
       if ((${#failed[@]})); then warn "以下组件更新失败或被取消: ${failed[*]}"; return 1; fi
       info "全部组件处理完成" ;;
-    *) echo "用法: ${MANAGE_CMD} upgrade [show|xray|nginx|script|acme|geodata|cloudflared|deps|all] [-y]"; return 1 ;;
+    *) echo "用法: ${MANAGE_CMD} upgrade [show|xray|nginx|script|acme|geodata|cloudflared|node|cf|deps|all] [-y]"; return 1 ;;
   esac
 }
 

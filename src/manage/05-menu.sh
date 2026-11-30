@@ -194,7 +194,7 @@ _menu_define() {
     "查看运行日志 (log)::menu_choose MENU_LOG"
     "重启全部服务 (restart)::cmd_restart"
     "启动 / 停止服务 (start / stop)::menu_choose MENU_STARTSTOP"
-    "软件更新中心：Xray / Nginx / acme.sh / geodata 等 (upgrade)::menu_choose MENU_UPGRADE"
+    "软件更新中心：Xray / Nginx / acme.sh / geodata / Node.js / cf 等 (upgrade)::menu_choose MENU_UPGRADE"
     "更新 Xray-core 内核版本 (update)::menu_choose MENU_UPDATE"
     "Nginx 版本检查与升级编译 (nginx)::menu_choose MENU_NGINX"
     "更新 xh 管理脚本：正式版 / 预览版 (selfupdate)::menu_choose MENU_SELFUPDATE"
@@ -218,6 +218,8 @@ _menu_define() {
     "更新 acme.sh::cmd_upgrade acme"
     "更新 Xray geodata (geoip / geosite)::cmd_upgrade geodata"
     "更新 cloudflared::cmd_upgrade cloudflared"
+    "更新 Node.js 到最新正式版（fnm，并清理旧版本）::cmd_upgrade node"
+    "更新 cf CLI（Cloudflare 官方命令行，DNS 体检依赖）::cmd_upgrade cf"
     "升级系统依赖 (curl / openssl / ca-certificates)::cmd_upgrade deps"
     "一键更新以上全部::cmd_upgrade all")
 
