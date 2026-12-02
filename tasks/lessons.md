@@ -58,3 +58,8 @@
   1. 任何「复用 / 导入 / 部署」证书的路径都要经过 `cert_usable`（未过期 **且** SAN 覆盖 `REALITY_DOMAIN` 与 `CDN_DOMAIN`，单级通配符算覆盖）；`deploy_cert_files` 遇到不覆盖的证书要明确告警；
   2. `xh diag` 必须有一项端到端的 CDN 回源探测（525/526/52x 判失败），配置自检全过不等于链路通；
   3. 节点是否可用以 `xh ping` 的实测结果为准；只涉及 CDN 一条腿的节点（Up-CDN-Down）尤其要单独看。
+
+## 9. 去掉 REALITY 兼容拆分层，回到单一新内核 (2026-12-02)
+- **背景**：原先为兼容不带 X25519MLKEM768 的客户端，把 REALITY 入站拆给 `xray-legacy 26.7.28`（`xray-reality.service`），并写 `minClientVer: 1.8.0`；legacy 核心启动还会警告「改 minClientVer 会提高 IP 被封概率」。
+- **决定**：全部客户端（含 Shadowrocket / mihomo / v2rayN）实测均已能连上严格模式的新内核，遂移除兼容层：`FEATURE_REALITY_LEGACY` 默认 `false`，`REALITY_MIN_CLIENT_VER` 默认 `default`。已安装的旧主机不会被自动改动；需要兼容时显式设置二者。
+- **防范规则**：改默认值前，先让用户在所有客户端上实测 443 REALITY；保留 sing-box REALITY（28003）作为应急节点。

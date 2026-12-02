@@ -5,8 +5,8 @@
 # Shadowrocket 等 utls 指纹较旧的客户端连不上 REALITY，minClientVer 也无法绕过。
 # 做法：config.json 仍是唯一真源；xh-split-config 在服务启动前把 security=reality 的入站拆给兼容内核
 # （XRAY_LEGACY_VERSION，默认 26.7.28，最后一个不做该检查的正式版），其余入站留给最新内核。
-# 两个实例经 PartOf 联动，xh 里所有 systemctl restart xray 照常生效。FEATURE_REALITY_LEGACY=false 可关闭。
-FEATURE_REALITY_LEGACY="${FEATURE_REALITY_LEGACY:-true}"
+# 两个实例经 PartOf 联动，xh 里所有 systemctl restart xray 照常生效。默认关闭（2026-12 起全部主流客户端已带 X25519MLKEM768）；需要兼容老客户端时设 FEATURE_REALITY_LEGACY=true。
+FEATURE_REALITY_LEGACY="${FEATURE_REALITY_LEGACY:-false}"
 XRAY_LEGACY_VERSION="${XRAY_LEGACY_VERSION:-26.7.28}"
 
 setup_reality_legacy() {

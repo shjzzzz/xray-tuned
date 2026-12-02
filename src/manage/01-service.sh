@@ -145,7 +145,7 @@ cmd_update() {
         | grep -m1 '"tag_name"' | cut -d'"' -f4)
     fi
     latest="${latest#v}"
-    [[ -z "$latest" ]] && latest="${XRAY_DEFAULT_VERSION:-26.10.31}"
+    [[ -z "$latest" ]] && latest="${XRAY_DEFAULT_VERSION:-26.11.9}"
   fi
 
   if [[ -z "$latest" ]]; then
