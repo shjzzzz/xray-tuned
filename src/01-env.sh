@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.10"
+PROJECT_VERSION="1.1.11"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.10.21（含 v26.9.30 起的 XDRIVE / MASQUE / Noise / WFP 特性，并移除了 3 张被攻破的中间 CA 根证书；
 # v26.10.10 / v26.10.17 已被官方撤版）。正常情况下按通道（stable=/releases/latest）自适应取最新，查询失败才用它。
@@ -167,10 +167,11 @@ FEATURE_HY2=${FEATURE_HY2:-true}
 # 流量形态就是一个普通网站的 HTTP/3，是 UDP 里最不容易被运营商按端口/特征 QoS 的样子。
 # 依附于 FEATURE_HY2（共用认证密码与证书）；UDP 443 被占用时自动关闭。v4.9.28 起为 Xray 唯一的 Hysteria2 节点。
 FEATURE_HY2_H3=${FEATURE_HY2_H3:-true}
-# FEATURE_HY2_OBFS（v4.9.28）：salamander 混淆的 Hysteria2-Obfs-Direct。v4.9.78 起默认开启（依附于 Hysteria2 总开关）。
-# 不需要时：FEATURE_HY2_OBFS=false bash install.sh，或装好后 xh hy2 obfs off。
+# FEATURE_HY2_OBFS（v4.9.28）：salamander 混淆的 Hysteria2-Obfs-Direct。1.1.11 起默认关闭：
+# 默认安装只保留一个 Xray Hysteria2（上面的 Hysteria2-H3-Direct）；sbbox 已自带 salamander 混淆的 Hysteria2，
+# 两边都开会重复暴露 UDP 端口。需要时：FEATURE_HY2_OBFS=true bash install.sh，或装好后 xh hy2 obfs on。
 # FEATURE_HY2 仍是 Hysteria2 的总开关（内核版本不够、缺证书时两条一起关）。
-FEATURE_HY2_OBFS=${FEATURE_HY2_OBFS:-true}
+FEATURE_HY2_OBFS=${FEATURE_HY2_OBFS:-false}
 # v4.9.73: Hysteria2 改为默认随机高端口（避免固定端口被运营商 QoS / 探测阻断）。
 # 允许环境变量显式指定，未指定时由 05-base-env.sh 自动生成随机可用端口。
 HY2_H3_PORT=${HY2_H3_PORT:-}

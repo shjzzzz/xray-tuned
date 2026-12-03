@@ -74,3 +74,7 @@
   3. 端口号留在 node.env 里不代表节点开着：任何重定向、放行逻辑都以 `FEATURE_*` 开关为准；
   4. SSH 保持密码登录（用户决定），防爆破交给 `jail.d/99-unified-tuning.local`，`tuning off` 时一并移除。
   5. 网卡开机脚本有两个生成器（`lib/unified-tuning.sh` 的 `unified_write_nic_script` 与 `src/06-tuning-lib.sh` 的 `write_nic_tune_script`），改转发、放行逻辑要两处同改；改完必须执行 `xh tuning on`，再用 `iptables-save -t nat` 实测（第一次只改了一处，tuning on 后转发又回来了）。
+
+## 11. 默认安装只保留一个 Xray Hysteria2 (2026-12-03)
+- **决定**：默认命令安装保留 `Hysteria2-H3-Direct`（`FEATURE_HY2=true`、`FEATURE_HY2_H3=true`，UDP 443 转发到其端口）；`Hysteria2-Salamander-Direct` 改为默认关闭（`FEATURE_HY2_OBFS=false`），因为 sbbox 已自带 salamander 混淆的 Hysteria2（14504），两边都开只会重复暴露 UDP 端口。
+- **规则**：Xray 侧的 Hysteria2 不能全关作为默认值；按需用 `xh hy2 obfs on` 或 `FEATURE_HY2_OBFS=true` 开启混淆节点。

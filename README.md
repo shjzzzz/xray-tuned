@@ -52,7 +52,7 @@ bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download
 | **`VLESS-TLS+PQ+XHTTP+CDN`** | VLESS + XHTTP (443 / Cloudflare CDN) | ML-KEM-768 后量子 + TLS 1.3 + `stream-up` + 16 并发连接 | 41 ms¹ | 未实测 | 未实测 | 全程走 CDN，隐藏源站 IP，直连被封时的稳定主力 |
 | **`VLESS-XHTTP-Direct-H3`** | VLESS + XHTTP (8443) | 原生 QUIC (HTTP/3) / BBR / 64MB 窗口 | 17.7 ms | 681.2M | 419.2M | 跨洋链路高丢包环境直连极速加速 |
 | **`Hysteria2-H3-Direct`** | Hysteria2 (UDP 高端口) | 原生 BBRv3 / 128MB 连接流控窗口 | 57.4 ms | 818.7M | **764.4M** | 移动/校园网等严苛丢包网络千兆跑满 |
-| **`Hysteria2-Salamander-Direct`** | Hysteria2 (UDP 高端口) | Salamander 强混淆 + BBRv3 | 34.2 ms | 316.2M | 428.0M | 运营商严酷封锁 UDP 重灾区专用穿透通道 |
+| **`Hysteria2-Salamander-Direct`**（可选，默认关闭，`xh hy2 obfs on` 开启） | Hysteria2 (UDP 高端口) | Salamander 强混淆 + BBRv3 | 34.2 ms | 316.2M | 428.0M | 运营商严酷封锁 UDP 重灾区专用穿透通道 |
 
 > [!NOTE]
 > - ¹ `xh ping` 中位握手延迟（含 Cloudflare 一跳）。

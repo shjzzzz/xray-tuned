@@ -43,7 +43,7 @@ The default install command (no `FEATURE_*` switches) generates exactly these 5 
 | **2** | `VLESS-TLS+PQ+XHTTP+CDN` | VLESS + XHTTP (H2) | 443 (Cloudflare CDN) | ML-KEM-768 + TLS 1.3 + `stream-up` + 16 connections | Fully CDN-fronted, hides the origin IP; stable fallback when direct routes are blocked |
 | **3** | `VLESS-XHTTP-Direct-H3` | VLESS + XHTTP (H3) | 8443 / UDP (Direct) | Native QUIC (H3) / BBR / 64MB window | Direct low-latency cross-ocean high throughput |
 | **4** | `Hysteria2-H3-Direct` | Hysteria2 | UDP Dynamic Port | BBRv3 / Standard HTTP/3 | Gigabit line-rate throughput & fast recovery from packet loss |
-| **5** | `Hysteria2-Salamander-Direct` | Hysteria2 | UDP Dynamic Port | Salamander Obfs + BBR + 64MB window | Extreme ISP UDP throttling & active-probing evasion |
+| **5** | `Hysteria2-Salamander-Direct` (optional, off by default; `xh hy2 obfs on`) | Hysteria2 | UDP Dynamic Port | Salamander Obfs + BBR + 64MB window | Extreme ISP UDP throttling & active-probing evasion |
 
 > [!NOTE]
 > - **Optional nodes** (off by default): `VLESS-XHTTP-CDN-H3` (`xh cdnh3 on`), `VLESS-REALITY+PQ+Vision` (`xh pq reality on`), `VLESS-Reality-Up-CDN-Down` (`xh split reality-up on`), `VLESS-CDN-Up-Reality-Down`, `VLESS-XHTTP-Direct-H2` (8445 TCP, `xh h2direct on`), `VLESS-Reality-Vision-Direct` (`xh reality vision on`), CDN H2 node (`xh cdnh2 on`).
