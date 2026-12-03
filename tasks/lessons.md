@@ -73,3 +73,4 @@
   2. 所有代理单元的 drop-in 都要 `Wants/After=network-online.target`；
   3. 端口号留在 node.env 里不代表节点开着：任何重定向、放行逻辑都以 `FEATURE_*` 开关为准；
   4. SSH 保持密码登录（用户决定），防爆破交给 `jail.d/99-unified-tuning.local`，`tuning off` 时一并移除。
+  5. 网卡开机脚本有两个生成器（`lib/unified-tuning.sh` 的 `unified_write_nic_script` 与 `src/06-tuning-lib.sh` 的 `write_nic_tune_script`），改转发、放行逻辑要两处同改；改完必须执行 `xh tuning on`，再用 `iptables-save -t nat` 实测（第一次只改了一处，tuning on 后转发又回来了）。
