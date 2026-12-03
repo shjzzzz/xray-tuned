@@ -63,3 +63,13 @@
 - **背景**：原先为兼容不带 X25519MLKEM768 的客户端，把 REALITY 入站拆给 `xray-legacy 26.7.28`（`xray-reality.service`），并写 `minClientVer: 1.8.0`；legacy 核心启动还会警告「改 minClientVer 会提高 IP 被封概率」。
 - **决定**：全部客户端（含 Shadowrocket / mihomo / v2rayN）实测均已能连上严格模式的新内核，遂移除兼容层：`FEATURE_REALITY_LEGACY` 默认 `false`，`REALITY_MIN_CLIENT_VER` 默认 `default`。已安装的旧主机不会被自动改动；需要兼容时显式设置二者。
 - **防范规则**：改默认值前，先让用户在所有客户端上实测 443 REALITY；保留 sing-box REALITY（28003）作为应急节点。
+
+## 10. 统一调优的“每进程”参数不能按全机额度给；关节点要连带清掉转发 (2026-12-03)
+- **错误现象 1**：24 GB 的 OCI ARM 机上，xray 与 sbbox 的 drop-in 各写 `GOMEMLIMIT=17984MiB`（75% 内存），合计约 35 GB，超过物理内存，软上限形同虚设。
+- **根本原因**：`GOMEMLIMIT` 是每个 Go 进程各自的上限，`unified_install_service_dropins` 却给每个代理单元都按全机 75% 写入；nginx 也被写了 Go 变量。
+- **错误现象 2**：`xh hy2 off` / `xh hy2 obfs off` 之后，`UDP 443→14402`、`UDP 8446→46983` 的 NAT 重定向仍在，且开机执行的网卡脚本会按 node.env 里残留的端口号把它们重新加回，把流量导向没人监听的端口。
+- **治理与防范规则**：
+  1. 代理核心 `GOMEMLIMIT = min(30% 内存, 4096MiB)`（<2 GB 机 35%），辅助进程 `min(15%, 2048MiB)`，nginx 不写；
+  2. 所有代理单元的 drop-in 都要 `Wants/After=network-online.target`；
+  3. 端口号留在 node.env 里不代表节点开着：任何重定向、放行逻辑都以 `FEATURE_*` 开关为准；
+  4. SSH 保持密码登录（用户决定），防爆破交给 `jail.d/99-unified-tuning.local`，`tuning off` 时一并移除。

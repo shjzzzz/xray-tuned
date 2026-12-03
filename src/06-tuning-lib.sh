@@ -158,13 +158,19 @@ MTUHOOK
   if [[ -f "/etc/xhttp-cdn/node.env" ]] && command -v iptables >/dev/null 2>&1; then
     _hy2_h3=$(grep -E '^HY2_H3_PORT=' /etc/xhttp-cdn/node.env 2>/dev/null | cut -d= -f2 | tr -d "'\"")
     _hy2_obfs=$(grep -E '^HY2_PORT=' /etc/xhttp-cdn/node.env 2>/dev/null | cut -d= -f2 | tr -d "'\"")
+    # 端口号在 xh hy2 off 后仍留在 node.env 里，只有节点真的开着才做重定向；
+    # 否则 xh tuning on 会把 UDP 443/8446 重新导向已经没人监听的端口（黑洞）。
+    _hy2_flag() { grep -qE "^$1=[\"']?true" /etc/xhttp-cdn/node.env 2>/dev/null; }
+    _hy2_h3_on=0; _hy2_obfs_on=0
+    _hy2_flag FEATURE_HY2 && _hy2_flag FEATURE_HY2_H3 && _hy2_h3_on=1
+    _hy2_flag FEATURE_HY2_OBFS && _hy2_obfs_on=1
     if [[ -n "$_hy2_h3" && "$_hy2_h3" != "443" ]]; then
-      # 清理旧的 UDP 443 重定向规则，防止端口变更后残留旧端口黑洞
+      # 清理旧的 UDP 443 重定向规则，防止端口变更或节点关闭后残留旧端口黑洞
       iptables-save -t nat 2>/dev/null | grep -E '^-[AI] PREROUTING.*--dport 443.*REDIRECT' | while read -r _r; do
         _ra="${_r#-A PREROUTING }"; _ra="${_ra#-I PREROUTING }"
         iptables -t nat -D PREROUTING $_ra 2>/dev/null || true
       done
-      iptables -t nat -A PREROUTING -p udp --dport 443 -j REDIRECT --to-ports "$_hy2_h3" 2>/dev/null || true
+      [[ "$_hy2_h3_on" -eq 1 ]] && { iptables -t nat -A PREROUTING -p udp --dport 443 -j REDIRECT --to-ports "$_hy2_h3" 2>/dev/null || true; }
     fi
     # 彻底清理旧的 UDP 8443 重定向规则，杜绝与 VLESS-XHTTP-Direct-H3 端口冲突
     iptables-save -t nat 2>/dev/null | grep -E '^-[AI] PREROUTING.*--dport 8443.*REDIRECT' | while read -r _r; do
@@ -172,13 +178,14 @@ MTUHOOK
       iptables -t nat -D PREROUTING $_ra 2>/dev/null || true
     done
     if [[ -n "$_hy2_obfs" && "$_hy2_obfs" != "8446" ]]; then
-      # 清理旧的 UDP 8446 重定向规则
+      # 清理旧的 UDP 8446 重定向规则（端口变更或混淆节点关闭）
       iptables-save -t nat 2>/dev/null | grep -E '^-[AI] PREROUTING.*--dport 8446.*REDIRECT' | while read -r _r; do
         _ra="${_r#-A PREROUTING }"; _ra="${_ra#-I PREROUTING }"
         iptables -t nat -D PREROUTING $_ra 2>/dev/null || true
       done
-      iptables -t nat -A PREROUTING -p udp --dport 8446 -j REDIRECT --to-ports "$_hy2_obfs" 2>/dev/null || true
+      [[ "$_hy2_obfs_on" -eq 1 ]] && { iptables -t nat -A PREROUTING -p udp --dport 8446 -j REDIRECT --to-ports "$_hy2_obfs" 2>/dev/null || true; }
     fi
+    unset -f _hy2_flag
   fi
   command -v netfilter-persistent >/dev/null 2>&1 && netfilter-persistent save >/dev/null 2>&1
 
