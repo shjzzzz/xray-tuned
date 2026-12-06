@@ -2477,10 +2477,10 @@ if key == 'vision':
 else:
     arr = '"fallbacks"'
     obj = ('                    {\n'
-           '                        "dest": "127.0.0.1:8001",\n'
+           '                        "dest": "/run/xray/xhttp.sock",\n'
            '                        "xver": 0\n'
            '                    }')
-    ident = '127.0.0.1:8001'
+    ident = '/run/xray/xhttp.sock'
 
 def skip_ws_comments(t, i):
     n = len(t)

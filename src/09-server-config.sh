@@ -131,7 +131,7 @@ if [[ "$XRAY_DEFAULTS" == true ]]; then
   XRAY_SERVER_MODE=auto   # 官方默认；auto 同时接受 auto / packet-up / stream-up 客户端
   XRAY_SOCKOPT_JSON=""
   REALITY_SOCKOPT_JSON=""
-  XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
+  XRAY_SOCKOPT_TUNE=""
   XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
   HY2_SOCKOPT_BLOCK=""
   HY2_UDP_IDLE_JSON=""
@@ -141,7 +141,7 @@ if [[ "$XRAY_DEFAULTS" == true ]]; then
     XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpcongestion": "bbr",\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
   fi
 else
-  XRAY_SOCKOPT_TUNE=$',\n                    "tcpNoDelay": true,\n                    "tcpKeepAliveIdle": 60,\n                    "tcpKeepAliveInterval": 10'
+  XRAY_SOCKOPT_TUNE=""
   XRAY_FREEDOM_SOCKOPT_TUNE=$',\n                    "tcpFastOpen": true,\n                    "tcpNoDelay": true,\n                    "tcpMptcp": false,\n                    "tcpcongestion": "bbr",\n                    "tcpKeepAliveIdle": 30,\n                    "tcpKeepAliveInterval": 10,\n                    "tcpUserTimeout": 60000'
   HY2_SOCKOPT_BLOCK=$'"sockopt": {\n                    "tcpFastOpen": true,\n                    "tcpcongestion": "'"${XRAY_TCP_CC:-bbr}"$'"\n                },'
   HY2_UDP_IDLE_JSON=$'                    "udpIdleTimeout": 60,\n'
@@ -214,7 +214,7 @@ if [[ "${FEATURE_REALITY_VISION:-true}" == true || "${FEATURE_REALITY_PQ_VISION:
   printf -v REALITY_VISION_CLIENT_JSON '\n        // >>xh:realityvision\n                    {\n                        "id": "%s",\n                        "level": 0,\n                        "flow": "%s"\n                    }\n        // <<xh:realityvision\n' "${UUID1}" "${VISION_FLOW:-xtls-rprx-vision}"
 fi
 if [[ "${FEATURE_REALITY_XHTTP:-true}" == true ]]; then
-  REALITY_XHTTP_FALLBACK_JSON=$'\n        // >>xh:realityxhttp\n                    {\n                        "dest": "127.0.0.1:8001",\n                        "xver": 0\n                    }\n        // <<xh:realityxhttp\n'
+  REALITY_XHTTP_FALLBACK_JSON=$'\n        // >>xh:realityxhttp\n                    {\n                        "dest": "/run/xray/xhttp.sock",\n                        "xver": 0\n                    }\n        // <<xh:realityxhttp\n'
 fi
 
 # REALITY-PQ-Vision 直连节点（TCP 8447，核心节点 3）

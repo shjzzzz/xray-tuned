@@ -54,10 +54,15 @@ http {
     set_real_ip_from 127.0.0.1;
     set_real_ip_from ::1;
 
-    # 校验 Cloudflare 专有边缘标识，防止直连 443 回落伪造 CF-Connecting-IP 绕过限速与审计
-    map \$http_cf_ray \$is_cf_traffic {
+    # 严格校验 Cloudflare 真实流量：仅 CDN 域名且 CF-Ray 符合 16 位十六进制+3 位机场码格式时
+    # 才采信 CF-Connecting-IP，防止直连 443 伪造任意 CF-Ray 绕过订阅限速与审计
+    map \$host \$is_cdn_host {
         default 0;
-        ~.+     1;
+        ${CDN_DOMAIN} 1;
+    }
+    map "\$is_cdn_host:\$http_cf_ray" \$is_cf_traffic {
+        default 0;
+        "~^1:[0-9a-f]{16}-[A-Z]{3}\$" 1;
     }
     map \$is_cf_traffic \$trusted_cf_connecting_ip {
         1       \$http_cf_connecting_ip;
@@ -146,20 +151,19 @@ http {
     map \$http_forwarded \$proxy_add_forwarded {
         default "\$proxy_forwarded_elem";
     }
-    # XHTTP 回源上游：不走 upstream 块时，nginx 为每个 POST/GET 流新建一条到
-    # 8001 的 TCP+HTTP/2 连接。packet-up 模式下上行是大量小 POST，这笔握手开销
-    # 直接落在每个包上。keepalive 让回源连接复用。
+    # XHTTP 回源上游：Unix Domain Socket 绕过本地 TCP/conntrack 协议栈；
+    # 每 worker 32 条 HTTP/2 连接 × 2048 并发流 = 65536 并发，减少空闲 FD 占用。
     upstream xray_xhttp {
-        server 127.0.0.1:8001;
-        keepalive          256;
+        server unix:/run/xray/xhttp.sock;
+        keepalive          32;
         keepalive_requests 1000000;
         keepalive_timeout  240s;
         keepalive_time     10m;
     }
 
     upstream xray_xhttp_sr {
-        server 127.0.0.1:8002;
-        keepalive          256;
+        server unix:/run/xray/xhttp-sr.sock;
+        keepalive          32;
         keepalive_requests 1000000;
         keepalive_timeout  240s;
         keepalive_time     10m;
@@ -281,7 +285,7 @@ $(nginx_fallback_config "$REALITY_DOMAIN" "$REALITY_FALLBACK_ORIGIN" "$REALITY_F
 $(nginx_fallback_config "$CDN_DOMAIN" "$CDN_FALLBACK_ORIGIN" "$CDN_FALLBACK_HOST")
         }
 
-        location ${XHTTP_PATH} {
+        location ^~ ${XHTTP_PATH} {
             grpc_pass grpc://xray_xhttp;
             add_header Alt-Svc 'clear' always;
             # 下行吞吐：grpc_buffer_size 调大至 1m（默认仅 4k/8k），减少 HTTP/2 切片与系统调用开销
@@ -305,7 +309,7 @@ $(nginx_fallback_config "$CDN_DOMAIN" "$CDN_FALLBACK_ORIGIN" "$CDN_FALLBACK_HOST
             grpc_set_header X-Forwarded-Proto     \$scheme;
         }
 
-        location /sr${XHTTP_PATH#/} {
+        location ^~ /sr${XHTTP_PATH#/} {
             grpc_pass grpc://xray_xhttp_sr;
             add_header Alt-Svc 'clear' always;
             grpc_buffer_size 1m;
