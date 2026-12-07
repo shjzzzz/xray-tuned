@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.11"
+PROJECT_VERSION="1.1.12"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.10.21（含 v26.9.30 起的 XDRIVE / MASQUE / Noise / WFP 特性，并移除了 3 张被攻破的中间 CA 根证书；
 # v26.10.10 / v26.10.17 已被官方撤版）。正常情况下按通道（stable=/releases/latest）自适应取最新，查询失败才用它。
@@ -149,16 +149,15 @@ fi
 AUTO=${AUTO:-0}
 
 # ==================================================
-# 节点集：默认 5 条主力节点（与实机当前一致），全部由 Xray 单核心提供
+# 节点集：默认 4 条主力节点（与实机当前一致），全部由 Xray 单核心提供
 # ==================================================
-#   1. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768 + stream-up
-#   2. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离
-#   3. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3
-#   4. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3
-#   5. Hysteria2-Salamander-Direct   直连 UDP 随机高端口，salamander 混淆
-# 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：VLESS-XHTTP-CDN-H3（xh cdnh3 on）、
-# VLESS-Reality-Up-CDN-Down（xh split reality-up on）、VLESS-REALITY+PQ+Vision、
-# VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
+#   1. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离（UDS 回落）
+#   2. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768 + stream-up + 16 并发连接
+#   3. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3 + BBR
+#   4. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3 + BBR（NAT 自 UDP 443）
+# 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：Hysteria2-Salamander-Direct（xh hy2 obfs on）、
+# VLESS-XHTTP-CDN-H3（xh cdnh3 on）、VLESS-Reality-Up-CDN-Down（xh split reality-up on）、
+# VLESS-REALITY+PQ+Vision、VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
 #
 FEATURE_H3_DIRECT=${FEATURE_H3_DIRECT:-true}
 # v4.9.78 起 Hysteria2 重新默认安装（与本机当前节点集一致）；不需要时 FEATURE_HY2=false，或装好后 xh hy2 off。

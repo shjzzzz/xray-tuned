@@ -22,7 +22,7 @@
 ## ⚡ 快速一键部署
 
 ### 1. 交互式部署（推荐）
-适合全新 VPS 快速初始化，不带任何开关的默认安装命令即装出当前 5 条主力节点：
+适合全新 VPS 快速初始化，不带任何开关的默认安装命令即装出当前 4 条主力节点：
 ```bash
 bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download/install.sh)
 ```
@@ -44,15 +44,14 @@ bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download
 
 ## 📡 核心节点矩阵与实机压测指标
 
-项目精选 **5 大全协议主力节点**，不带任何开关的默认安装命令即装出这 5 个节点。其余节点（如 `VLESS-XHTTP-CDN-H3`（`xh cdnh3 on`）、`VLESS-Reality-Up-CDN-Down`（`xh split reality-up on`）、`VLESS-CDN-Up-Reality-Down`、`VLESS-REALITY+PQ+Vision`（`xh pq reality on`）、`VLESS-XHTTP-Direct-H2`、`VLESS-Reality-Vision-Direct`）可通过对应 `FEATURE_*` 开关或 `xh` 命令按需启用：
+项目精选 **4 大全协议主力节点**，不带任何开关的默认安装命令即装出这 4 个节点（与本机当前实机架构完全一致）。其余节点（如 `Hysteria2-Salamander-Direct`（`xh hy2 obfs on`）、`VLESS-XHTTP-CDN-H3`（`xh cdnh3 on`）、`VLESS-Reality-Up-CDN-Down`（`xh split reality-up on`）、`VLESS-CDN-Up-Reality-Down`、`VLESS-REALITY+PQ+Vision`（`xh pq reality on`）、`VLESS-XHTTP-Direct-H2`、`VLESS-Reality-Vision-Direct`）可通过对应 `FEATURE_*` 开关或 `xh` 命令按需启用：
 
 | 节点名称 | 传输协议 / 端口 | 特色技术与混淆 | 实测握手 | 实测下行 | 实测上行 | 适用网络与推荐场景 |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
-| **`VLESS-Reality-XHTTP-Direct`** | VLESS + REALITY (443) | TCP Fast Open (TFO) + stream-up | **7.0 ms** | **957.7M** | **541.3M** | **极速首选**：千兆跑满，游戏/秒级网页响应 |
+| **`VLESS-Reality-XHTTP-Direct`** | VLESS + REALITY (443) | TCP Fast Open (TFO) + stream-up + UDS 本地回落 | **7.0 ms** | **957.7M** | **541.3M** | **极速首选**：千兆跑满，游戏/秒级网页响应 |
 | **`VLESS-TLS+PQ+XHTTP+CDN`** | VLESS + XHTTP (443 / Cloudflare CDN) | ML-KEM-768 后量子 + TLS 1.3 + `stream-up` + 16 并发连接 | 41 ms¹ | 未实测 | 未实测 | 全程走 CDN，隐藏源站 IP，直连被封时的稳定主力 |
-| **`VLESS-XHTTP-Direct-H3`** | VLESS + XHTTP (8443) | 原生 QUIC (HTTP/3) / BBR / 64MB 窗口 | 17.7 ms | 681.2M | 419.2M | 跨洋链路高丢包环境直连极速加速 |
-| **`Hysteria2-H3-Direct`** | Hysteria2 (UDP 高端口) | 原生 BBRv3 / 128MB 连接流控窗口 | 57.4 ms | 818.7M | **764.4M** | 移动/校园网等严苛丢包网络千兆跑满 |
-| **`Hysteria2-Salamander-Direct`**（可选，默认关闭，`xh hy2 obfs on` 开启） | Hysteria2 (UDP 高端口) | Salamander 强混淆 + BBRv3 | 34.2 ms | 316.2M | 428.0M | 运营商严酷封锁 UDP 重灾区专用穿透通道 |
+| **`VLESS-XHTTP-Direct-H3`** | VLESS + XHTTP (8443) | 原生 QUIC (HTTP/3) / BBR / `keepAlivePeriod=10` / 64MB 窗口 | 17.7 ms | 681.2M | 419.2M | 跨洋链路高丢包环境直连极速加速 |
+| **`Hysteria2-H3-Direct`** | Hysteria2 (UDP 高端口，NAT 自 443) | 全端纯 BBR / `keepAlivePeriod=10` / 128MB 连接流控窗口 | 57.4 ms | 818.7M | **764.4M** | 移动/校园网等严苛丢包网络千兆跑满 |
 
 > [!NOTE]
 > - ¹ `xh ping` 中位握手延迟（含 Cloudflare 一跳）。
