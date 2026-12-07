@@ -78,3 +78,7 @@
 ## 11. 默认安装只保留一个 Xray Hysteria2 (2026-12-03)
 - **决定**：默认命令安装保留 `Hysteria2-H3-Direct`（`FEATURE_HY2=true`、`FEATURE_HY2_H3=true`，UDP 443 转发到其端口）；`Hysteria2-Salamander-Direct` 改为默认关闭（`FEATURE_HY2_OBFS=false`），因为 sbbox 已自带 salamander 混淆的 Hysteria2（14504），两边都开只会重复暴露 UDP 端口。
 - **规则**：Xray 侧的 Hysteria2 不能全关作为默认值；按需用 `xh hy2 obfs on` 或 `FEATURE_HY2_OBFS=true` 开启混淆节点。
+
+## 12. 单节点客户端与服务端参数对齐红线 (2026-12-06)
+- **Hysteria2 默认 BBR 严禁默认 1000 Mbps Brutal**：服务端已固定 `congestion: "bbr"`；若客户端默认注入 `upmbps=1000&downmbps=1000` / Brutal，在国内家宽（30–100Mbps 上行）或蜂窝网下会严重发包过载、触发 ISP UDP QoS 限速与丢包雪崩。客户端必须默认不写 `up`/`down`（走 BBR），并在 Mihomo 启用 `fast-open: true`；仅当用户显式设置 `HY2_UP_MBPS` / `HY2_DOWN_MBPS` 时才启用 Brutal。
+- **XHTTP-Direct-H3 客户端参数对齐**：URI `fm.quicParams` 必须包含 `"congestion":"bbr"` 与 `"keepAlivePeriod":10`（防空闲 30s 断连）并附带 `packetEncoding=xudp`；Mihomo `reuse-settings` 必须对齐服务端 `scStreamUpServerSecs: "300-600"`（使用 `8-16 / 16-32 / 100-200 / 300-600`）并补齐 `packet-encoding: xudp`。

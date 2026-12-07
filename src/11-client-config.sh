@@ -107,11 +107,18 @@ rm -f /etc/xhttp-cdn/dual-cdn-domains /etc/xhttp-cdn/dual-ip-domains 2>/dev/null
 # 需要时可用环境变量覆盖：XHTTP_SC_MIN_POSTS_MS=30 bash install.sh
 XHTTP_SC_MIN_POSTS_MS=${XHTTP_SC_MIN_POSTS_MS:-10}
 
-# ---------- Hysteria2 客户端带宽与接收窗口声明 ----------
-# 为客户端注入 1000 Mbps 与 128MB 连接流控接收窗口，跑满千兆高吞吐链路
-HY2_UP_MBPS=${HY2_UP_MBPS:-1000}
-HY2_DOWN_MBPS=${HY2_DOWN_MBPS:-1000}
-MIHOMO_HY2_BW_BLOCK=$(printf '\n    up: "%s Mbps"\n    down: "%s Mbps"\n    recv-window-conn: 134217728\n    recv-window: 67108864' "${HY2_UP_MBPS}" "${HY2_DOWN_MBPS}")
+# ---------- Hysteria2 客户端拥塞控制与接收窗口 ----------
+# 默认纯 BBR（对齐服务端 congestion: "bbr"），避免家用宽带/移动网络下 1000 Mbps Brutal 暴力发包触发丢包与 ISP UDP QoS 限速；
+# 如需启用 Brutal，显式设置 HY2_UP_MBPS / HY2_DOWN_MBPS（建议按真实宽带的 80% 填写）。
+HY2_UP_MBPS=${HY2_UP_MBPS:-}
+HY2_DOWN_MBPS=${HY2_DOWN_MBPS:-}
+if [[ -n "${HY2_UP_MBPS}${HY2_DOWN_MBPS}" ]]; then
+  MIHOMO_HY2_BW_BLOCK=$(printf '%s%s\n    fast-open: true\n    recv-window-conn: 134217728\n    recv-window: 67108864' \
+    "${HY2_UP_MBPS:+$(printf '\n    up: "%s Mbps"' "${HY2_UP_MBPS}")}" \
+    "${HY2_DOWN_MBPS:+$(printf '\n    down: "%s Mbps"' "${HY2_DOWN_MBPS}")}")
+else
+  MIHOMO_HY2_BW_BLOCK=$(printf '\n    fast-open: true\n    recv-window-conn: 134217728\n    recv-window: 67108864')
+fi
 
 # Reality XHTTP 直连与上行腿：maxConcurrency 设为 8-16（替代原先的 32-64），
 # 避免单条 TCP 连接承载 64 路并发流引发严重 TCP 队头阻塞（HoL Blocking）及单连接流量过大触发运营商 QoS 限速；
@@ -120,8 +127,8 @@ XMUX_ENC="%22xmux%22%3A%7B%22maxConcurrency%22%3A%228-16%22%2C%22cMaxReuseTimes%
 # 经 CDN 的腿用 maxConnections=16（严禁与 maxConcurrency 混用），拉满并发突破 Cloudflare 边缘单流限速。
 XMUX_CDN_ENC="%22xmux%22%3A%7B%22maxConnections%22%3A16%2C%22cMaxReuseTimes%22%3A0%2C%22hMaxRequestTimes%22%3A%22200-400%22%2C%22hMaxReusableSecs%22%3A%22600-1200%22%2C%22hKeepAlivePeriod%22%3A15%7D"
 # XHTTP/3（Direct-H3、CDN-H3）下载方向吃的是**客户端**的 QUIC 接收窗口：长 RTT + 丢包时，默认窗口会把吞吐卡住。
-# 用链接的 fm（finalmask）参数把窗口拉满放大：流 初始 8MB / 上限 64MB，连接 初始 16MB / 上限 128MB（兼顾极限吞吐与移动端 50MB 内存安全上限）。
-XH3_FM_PARAM="&fm=$(rawurlencode '{"quicParams":{"initStreamReceiveWindow":8388608,"maxStreamReceiveWindow":67108864,"initConnectionReceiveWindow":16777216,"maxConnectionReceiveWindow":134217728}}')"
+# 同时显式声明 congestion=bbr 与 keepAlivePeriod=10，防止空闲 30s 断连并对齐服务端 BBR。
+XH3_FM_PARAM="&fm=$(rawurlencode '{"quicParams":{"congestion":"bbr","keepAlivePeriod":10,"initStreamReceiveWindow":8388608,"maxStreamReceiveWindow":67108864,"initConnectionReceiveWindow":16777216,"maxConnectionReceiveWindow":134217728}}')"
 
 if [[ "$FEATURE_XPADDING" == true ]]; then
   XPAD_FIELDS_ENC="%22xPaddingBytes%22%3A%22100-1000%22%2C%22xPaddingObfsMode%22%3Atrue%2C%22xPaddingMethod%22%3A%22${XHTTP_PADDING_METHOD}%22%2C%22xPaddingPlacement%22%3A%22${XHTTP_PADDING_PLACEMENT}%22%2C%22xPaddingHeader%22%3A%22${XHTTP_PADDING_HEADER}%22%2C%22xPaddingKey%22%3A%22${XHTTP_PADDING_KEY}%22"
@@ -300,7 +307,7 @@ else
 fi
 
 if [[ "$FEATURE_H3_DIRECT" == true ]]; then
-  H3_DIRECT_NODE_LINE="vless://${UUID2}@${VPS_IP_URI}:${H3_PORT}?encryption=none&security=tls&sni=${REALITY_DOMAIN}&fp=chrome&alpn=h3&insecure=0&allowInsecure=0&type=xhttp&path=${XHTTP_PATH}&mode=stream-up${XPAD_EXTRA_ENC:+&extra=${XPAD_EXTRA_ENC}}${XH3_FM_PARAM}#VLESS-XHTTP-Direct-H3${NODE_SUFFIX}"
+  H3_DIRECT_NODE_LINE="vless://${UUID2}@${VPS_IP_URI}:${H3_PORT}?encryption=none&security=tls&sni=${REALITY_DOMAIN}&fp=chrome&alpn=h3&insecure=0&allowInsecure=0&type=xhttp&path=${XHTTP_PATH}&mode=stream-up${XPAD_EXTRA_ENC:+&extra=${XPAD_EXTRA_ENC}}${XH3_FM_PARAM}&packetEncoding=xudp#VLESS-XHTTP-Direct-H3${NODE_SUFFIX}"
 else
   H3_DIRECT_NODE_LINE=""
 fi

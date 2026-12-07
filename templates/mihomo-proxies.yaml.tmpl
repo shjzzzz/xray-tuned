@@ -125,6 +125,7 @@ proxies:
     udp: true
     flow: ""
     tls: true
+    packet-encoding: xudp
     network: xhttp
     alpn:
       - h3
@@ -135,10 +136,10 @@ proxies:
       path: ${XHTTP_PATH}
       mode: stream-up${MIHOMO_XPADDING_XHTTP_BLOCK}${MIHOMO_SC_MIN_POSTS_BLOCK}
       reuse-settings:
-        max-concurrency: "16-32"
-        c-max-reuse-times: "0"
-        h-max-request-times: "600-900"
-        h-max-reusable-secs: "1800-3000"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
+        max-concurrency: "8-16"
+        c-max-reuse-times: "16-32"
+        h-max-request-times: "100-200"
+        h-max-reusable-secs: "300-600"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
   #>>FEATURE_H3_DIRECT
 
   #<<FEATURE_H2_DIRECT
@@ -156,6 +157,7 @@ proxies:
     flow: ""
     tls: true
     tfo: true
+    packet-encoding: xudp
     network: xhttp
     alpn:
       - h2
@@ -166,10 +168,10 @@ proxies:
       path: ${XHTTP_PATH}
       mode: stream-up${MIHOMO_XPADDING_XHTTP_BLOCK}${MIHOMO_SC_MIN_POSTS_BLOCK}
       reuse-settings:
-        max-concurrency: "16-32"
-        c-max-reuse-times: "0"
-        h-max-request-times: "600-900"
-        h-max-reusable-secs: "1800-3000"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
+        max-concurrency: "8-16"
+        c-max-reuse-times: "16-32"
+        h-max-request-times: "100-200"
+        h-max-reusable-secs: "300-600"${MIHOMO_REUSE_KEEPALIVE_XHTTP}
   #>>FEATURE_H2_DIRECT
 
   #<<FEATURE_HY2_H3
