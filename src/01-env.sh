@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.12"
+PROJECT_VERSION="1.1.13"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.10.21（含 v26.9.30 起的 XDRIVE / MASQUE / Noise / WFP 特性，并移除了 3 张被攻破的中间 CA 根证书；
 # v26.10.10 / v26.10.17 已被官方撤版）。正常情况下按通道（stable=/releases/latest）自适应取最新，查询失败才用它。
@@ -149,15 +149,17 @@ fi
 AUTO=${AUTO:-0}
 
 # ==================================================
-# 节点集：默认 4 条主力节点（与实机当前一致），全部由 Xray 单核心提供
+# 节点集：默认 6 条主力节点（与实机当前一致），全部由 Xray 单核心提供
 # ==================================================
-#   1. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP 上下行不分离（UDS 回落）
-#   2. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768 + stream-up + 16 并发连接
-#   3. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3 + BBR
-#   4. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3 + BBR（NAT 自 UDP 443）
+#   1. VLESS-REALITY+PQ+Vision       直连 TCP 443，零拷贝 Vision + TFO + 后量子（长连接最稳）
+#   2. VLESS-Reality-XHTTP-Direct    直连 TCP 443，XHTTP + UDS 本地回落（极速首选）
+#   3. VLESS-Reality-Up-CDN-Down     上行 TCP 443 Reality / 下行 CF 优选 IP（晚高峰提速）
+#   4. VLESS-TLS+PQ+XHTTP+CDN        经 CDN，TLS 1.3 + ML-KEM-768 + stream-up + 16 并发连接
+#   5. VLESS-XHTTP-Direct-H3         直连 UDP 8443，QUIC/h3 + BBR + keepAlivePeriod=10
+#   6. Hysteria2-H3-Direct           直连 UDP 随机高端口，标准 HTTP/3 + 全端纯 BBR（NAT 自 UDP 443）
 # 备用（默认关闭，需要时用对应 FEATURE_* 或 xh 开关）：Hysteria2-Salamander-Direct（xh hy2 obfs on）、
-# VLESS-XHTTP-CDN-H3（xh cdnh3 on）、VLESS-Reality-Up-CDN-Down（xh split reality-up on）、
-# VLESS-REALITY+PQ+Vision、VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、上下行分离、MASQUE 等。
+# VLESS-XHTTP-CDN-H3（xh cdnh3 on）、VLESS-CDN-Up-Reality-Down（xh split cdn-up on）、
+# VLESS-Reality-Vision-Direct、VLESS-XHTTP-Direct-H2、CDN-H2、MASQUE、XDRIVE 等。
 #
 FEATURE_H3_DIRECT=${FEATURE_H3_DIRECT:-true}
 # v4.9.78 起 Hysteria2 重新默认安装（与本机当前节点集一致）；不需要时 FEATURE_HY2=false，或装好后 xh hy2 off。
@@ -188,9 +190,8 @@ FEATURE_CDN_H3=${FEATURE_CDN_H3:-false}
 FEATURE_BLOCK_CN=${FEATURE_BLOCK_CN:-false}
 FEATURE_BLOCK_ADS=${FEATURE_BLOCK_ADS:-false}
 
-# REALITY_MAX_TIME_DIFF（毫秒，默认不设）：Reality 只接受客户端时间戳与本机相差不超过该值的握手，防重放。
-# 客户端系统时间偏差超过它就连不上，需开启自动校时；运行期用 xh timediff on [毫秒] / off 切换。
-REALITY_MAX_TIME_DIFF=${REALITY_MAX_TIME_DIFF:-}
+# REALITY_MAX_TIME_DIFF（毫秒，默认 60000 = 60s 防重放；客户端时钟偏差大时可设为空或 xh timediff off 关闭）。
+REALITY_MAX_TIME_DIFF=${REALITY_MAX_TIME_DIFF:-60000}
 
 # FEATURE_REALITY_SPX（默认开启）：Reality 客户端链接附带 spx（spiderX）参数，值由 UUID 派生。关闭用 FEATURE_REALITY_SPX=false。
 FEATURE_REALITY_SPX=${FEATURE_REALITY_SPX:-true}
@@ -199,9 +200,9 @@ FEATURE_REALITY_SPX=${FEATURE_REALITY_SPX:-true}
 # 默认关闭（本机节点集不含它）；需要时 FEATURE_H2_DIRECT=true 或装好后 xh h2direct on。
 FEATURE_H2_DIRECT=${FEATURE_H2_DIRECT:-false}
 
-# FEATURE_REALITY_UP_CDN_DOWN（默认关闭，当前实机节点集不含它；需要时 FEATURE_REALITY_UP_CDN_DOWN=true 或装好后 xh split reality-up on）：上下行分离节点
+# FEATURE_REALITY_UP_CDN_DOWN（默认开启，当前实机 6 节点主力之一；关闭用 FEATURE_REALITY_UP_CDN_DOWN=false 或 xh split reality-up off）：上下行分离节点
 # VLESS-Reality-Up-CDN-Down（上行 Reality 直连 443 / 下行 CDN H2 443）。
-FEATURE_REALITY_UP_CDN_DOWN=${FEATURE_REALITY_UP_CDN_DOWN:-false}
+FEATURE_REALITY_UP_CDN_DOWN=${FEATURE_REALITY_UP_CDN_DOWN:-true}
 FEATURE_UP_CDN_DOWN_MIHOMO=${FEATURE_UP_CDN_DOWN_MIHOMO:-${FEATURE_REALITY_UP_CDN_DOWN}}
 
 # FEATURE_CDN_UP_REALITY_DOWN（默认关闭，可用 FEATURE_CDN_UP_REALITY_DOWN=true 或 xh split cdn-up on 开启）：反向的上下行分离节点
@@ -252,10 +253,10 @@ FEATURE_NOISE_EXP=${FEATURE_NOISE_EXP:-false}
 # FEATURE_NOISE_LINKS（v4.9.81，默认关闭）：客户端链接的 fm 里是否也带 noise 项。服务端入站的 noise 只是发送方行为，
 # 老客户端不受影响；但链接里的 noise.exp 在 Xray < 26.9.30 的客户端内核里无法解析，v2rayN 会报「运行内核失败」。
 # 确认所有客户端内核都 >= 26.9.30 后再开：xh noise links on。
-# 三个后量子 (ML-KEM-768) 节点开关：TLS_PQ_XHTTP（CDN）默认关闭，REALITY_PQ_VISION（直连 443）默认开启，TLS_PQ_VISION 默认关闭。
+# 三个后量子 (ML-KEM-768) 节点开关：TLS_PQ_XHTTP（CDN）与 REALITY_PQ_VISION（直连 443）默认开启，TLS_PQ_VISION 默认关闭。
 FEATURE_TLS_PQ_XHTTP=${FEATURE_TLS_PQ_XHTTP:-true}
 FEATURE_TLS_PQ_VISION=${FEATURE_TLS_PQ_VISION:-false}
-FEATURE_REALITY_PQ_VISION=${FEATURE_REALITY_PQ_VISION:-false}
+FEATURE_REALITY_PQ_VISION=${FEATURE_REALITY_PQ_VISION:-true}
 
 # FEATURE_REALITY_VISION / FEATURE_REALITY_XHTTP：Reality 443 入站上的两个直连节点。
 # 默认启用 REALITY_XHTTP（标口 443 + XHTTP）；REALITY_VISION（Vision-Direct）默认关闭，REALITY+PQ+Vision 仍共用 443 上的 Vision 客户端项。

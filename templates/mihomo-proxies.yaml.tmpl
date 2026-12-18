@@ -302,7 +302,7 @@ proxies:
         path: ${XHTTP_PATH}
         host: ${CDN_DOMAIN}
         reuse-settings:
-          max-concurrency: "16-32"
+          max-connections: "16"
           c-max-reuse-times: "0"
           h-max-request-times: "200-400"
           h-max-reusable-secs: "600-1200"${MIHOMO_REUSE_KEEPALIVE_DOWNLOAD}

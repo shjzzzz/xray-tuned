@@ -33,19 +33,21 @@ bash <(curl -fsSL https://github.com/shjzzzz/xray-tuned/releases/latest/download
 
 ---
 
-## 📡 Default Node Matrix (4 nodes)
+## 📡 Default Node Matrix (6 nodes)
 
-The default install command (no `FEATURE_*` switches) generates exactly these 4 nodes:
+The default install command (no `FEATURE_*` switches) generates exactly these 6 nodes:
 
 | # | Node Name | Protocol & Transport | Port / Mode | Obfuscation / Cipher | Recommended Use Case |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **1** | `VLESS-Reality-XHTTP-Direct` | VLESS + REALITY (RAW) | 443 fallback to UDS `/run/xray/xhttp.sock` | XHTTP + `stream-up` + TFO | Reality camouflage on the standard port with zero local TCP overhead |
-| **2** | `VLESS-TLS+PQ+XHTTP+CDN` | VLESS + XHTTP (H2) | 443 (Cloudflare CDN) | ML-KEM-768 + TLS 1.3 + `stream-up` + 16 connections | Fully CDN-fronted, hides the origin IP; stable fallback when direct routes are blocked |
-| **3** | `VLESS-XHTTP-Direct-H3` | VLESS + XHTTP (H3) | 8443 / UDP (Direct) | Native QUIC (H3) / BBR / `keepAlivePeriod=10` / 64MB window | Direct low-latency cross-ocean high throughput |
-| **4** | `Hysteria2-H3-Direct` | Hysteria2 | UDP Dynamic Port (NAT from 443) | Pure BBR / Standard HTTP/3 / 128MB conn window | Gigabit line-rate throughput & fast recovery from packet loss |
+| **1** | `VLESS-REALITY+PQ+Vision` | VLESS + REALITY (TCP) | 443 Direct | Zero-copy Vision + TFO + ML-KEM-768 + `maxTimeDiff=60s` | Lowest jitter & CPU overhead for long-lived streams/SSH/gaming |
+| **2** | `VLESS-Reality-XHTTP-Direct` | VLESS + REALITY (RAW) | 443 fallback to UDS `/run/xray/xhttp.sock` | XHTTP + `stream-up` + TFO | Reality camouflage on the standard port with zero local TCP overhead |
+| **3** | `VLESS-Reality-Up-CDN-Down` | Split-Path XHTTP | Uplink 443 REALITY / Downlink CF CDN | `stream-up` + 16 CDN download connections | Peak-hour download acceleration bypassing direct congestion |
+| **4** | `VLESS-TLS+PQ+XHTTP+CDN` | VLESS + XHTTP (H2) | 443 (Cloudflare CDN) | ML-KEM-768 + TLS 1.3 + `stream-up` + 16 connections | Fully CDN-fronted, hides the origin IP; stable fallback when direct routes are blocked |
+| **5** | `VLESS-XHTTP-Direct-H3` | VLESS + XHTTP (H3) | 8443 / UDP (Direct) | Native QUIC (H3) / BBR / `keepAlivePeriod=10` / 64MB window | Direct low-latency cross-ocean high throughput |
+| **6** | `Hysteria2-H3-Direct` | Hysteria2 | UDP Dynamic Port (NAT from 443) | Pure BBR / Standard HTTP/3 / 128MB conn window | Gigabit line-rate throughput & fast recovery from packet loss |
 
 > [!NOTE]
-> - **Optional nodes** (off by default): `Hysteria2-Salamander-Direct` (`xh hy2 obfs on`), `VLESS-XHTTP-CDN-H3` (`xh cdnh3 on`), `VLESS-REALITY+PQ+Vision` (`xh pq reality on`), `VLESS-Reality-Up-CDN-Down` (`xh split reality-up on`), `VLESS-CDN-Up-Reality-Down`, `VLESS-XHTTP-Direct-H2` (8445 TCP, `xh h2direct on`), `VLESS-Reality-Vision-Direct` (`xh reality vision on`), CDN H2 node (`xh cdnh2 on`).
+> - **Optional nodes** (off by default): `Hysteria2-Salamander-Direct` (`xh hy2 obfs on`), `VLESS-XHTTP-CDN-H3` (`xh cdnh3 on`), `VLESS-CDN-Up-Reality-Down`, `VLESS-XHTTP-Direct-H2` (8445 TCP, `xh h2direct on`), `VLESS-Reality-Vision-Direct` (`xh reality vision on`), CDN H2 node (`xh cdnh2 on`).
 > - **Hysteria2 nodes** use dynamic high UDP ports and declare 64MB stream / 128MB connection receive windows to eliminate BDP bottlenecks.
 > - **Turn any node on or off later** with `xh pq|reality|split|hy2|h3direct|h2direct|cdnh2|cdnh3`.
 

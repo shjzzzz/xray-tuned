@@ -82,8 +82,7 @@ if   [[ "$MEM_MB" -ge 16384 ]]; then XRAY_BUFFER_KB=4096
 elif [[ "$MEM_MB" -ge 4096  ]]; then XRAY_BUFFER_KB=2048
 else XRAY_BUFFER_KB=512
 fi
-XRAY_POLICY_JSON="\"policy\":{\"levels\":{\"0\":{\"handshake\":10,\"connIdle\":1800,\"uplinkOnly\":15,\"downlinkOnly\":30,\"bufferSize\":${XRAY_BUFFER_KB}}}},"
-[[ "$XRAY_DEFAULTS" == true ]] && XRAY_POLICY_JSON=""   # 官方默认 policy
+XRAY_POLICY_JSON="\"policy\":{\"levels\":{\"0\":{\"handshake\":8,\"connIdle\":300,\"uplinkOnly\":2,\"downlinkOnly\":4,\"bufferSize\":${XRAY_BUFFER_KB:-512}}},\"system\":{\"statsInboundUplink\":false,\"statsInboundDownlink\":false,\"statsOutboundUplink\":false,\"statsOutboundDownlink\":false}},"
 
 
 # Reality 入站 sockopt：不启用 TFO 避免部分运营商/移动端网络丢弃带数据的 SYN 包导致 failed to read client hello

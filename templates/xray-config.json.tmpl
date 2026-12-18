@@ -52,6 +52,11 @@
                     "geosite:category-pt"
                 ],
                 "outboundTag": "block"
+            },
+            {
+                "type": "field",
+                "port": "25,135,137-139,445,465,587",
+                "outboundTag": "block"
             }${XRAY_BLOCK_ADS_RULE}
         ]
     },
@@ -70,12 +75,14 @@
             "streamSettings": {
                 "network": "raw",
                 "security": "reality",
-                // 服务端开启 TCP Fast Open + NoDelay + KeepAlive：减少重连 RTT 并防半开挂起
+                // 服务端开启 TCP Fast Open + NoDelay + BBR + KeepAlive + 10s UserTimeout：减少重连 RTT 并防半开挂起
                 "sockopt": {
                     "tcpFastOpen": true,
                     "tcpNoDelay": true,
+                    "tcpCongestion": "bbr",
                     "tcpKeepAliveIdle": 60,
-                    "tcpKeepAliveInterval": 10
+                    "tcpKeepAliveInterval": 10,
+                    "tcpUserTimeout": 10000
                 },
                 "realitySettings": {
                     "show": false,
