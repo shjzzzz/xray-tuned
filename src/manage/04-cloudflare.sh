@@ -602,8 +602,8 @@ def _config(link, ip, port):
     x = {"path": q.get("path", "/"), "mode": q.get("mode", "auto")}
     if q.get("host"): x["host"] = q["host"]
     if q.get("extra"): x["extra"] = json.loads(q["extra"])
-    ob = {"protocol": "vless", "settings": {"vnext": [{"address": ip, "port": p.port or 443,
-          "users": [{"id": p.username, "encryption": q.get("encryption", "none")}]}]},
+    ob = {"protocol": "vless", "settings": {"address": ip, "port": p.port or 443,
+          "id": p.username, "encryption": q.get("encryption", "none")},
           "streamSettings": {"network": "xhttp", "security": "tls", "tlsSettings": tls, "xhttpSettings": x}}
     return {"log": {"loglevel": "none"},
             "inbounds": [{"listen": "127.0.0.1", "port": port, "protocol": "socks", "settings": {"udp": False}}],

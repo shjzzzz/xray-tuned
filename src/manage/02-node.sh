@@ -506,7 +506,7 @@ if act == 'on':
         pat = re.compile(r'("geosite:category-pt"\s*\]\s*,\s*"outboundTag"\s*:\s*"block"\s*\})')
         new = '\n            , { "type": "field", "domain": ["geosite:category-ads-all"], "outboundTag": "block" } // xh-block-ads'
     else:
-        pat = re.compile(r'(\{ "action": "block", "ip": \["geoip:private"\] \})')
+        pat = re.compile(r'(\{ "action": "block", "ip": \["geoip:private"\][^}]*\})')
         new = '\n                    , { "action": "block", "ip": ["geoip:cn"] } // xh-block-cn'
     s, n = pat.subn(lambda m: m.group(1) + new, s, count=1)
     if n != 1:
@@ -1904,18 +1904,10 @@ generate_xdrive_client_config() {
             "tag": "proxy-xdrive",
             "protocol": "vless",
             "settings": {
-                "vnext": [
-                    {
-                        "address": "127.0.0.1",
-                        "port": 0,
-                        "users": [
-                            {
-                                "id": "${UUID2}",
-                                "encryption": "${XDRIVE_ENCRYPTION}"
-                            }
-                        ]
-                    }
-                ]
+                "address": "127.0.0.1",
+                "port": 0,
+                "id": "${UUID2}",
+                "encryption": "${XDRIVE_ENCRYPTION}"
             },
             "mux": { "enabled": true },
             "streamSettings": {

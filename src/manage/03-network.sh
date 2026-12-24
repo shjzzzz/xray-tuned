@@ -733,13 +733,13 @@ for idx, (name, raw_line, parsed) in enumerate(nodes, 1):
         ob = {
             "tag": "proxy-out",
             "protocol": "vless",
-            "settings": {"vnext": [{"address": tgt_addr, "port": parsed.port or 443, "users": [{"id": uid, "encryption": q("encryption", "none")}]}]},
+            "settings": {"address": tgt_addr, "port": parsed.port or 443, "id": uid, "encryption": q("encryption", "none")},
             "streamSettings": {
                 "network": net,
                 "security": sec
             }
         }
-        if q("flow"): ob["settings"]["vnext"][0]["users"][0]["flow"] = q("flow")
+        if q("flow"): ob["settings"]["flow"] = q("flow")
         if sec == "reality":
             ob["streamSettings"]["realitySettings"] = {
                 "serverName": sni,
@@ -872,7 +872,9 @@ def build(p, addr):
         if jload(q.get("extra", "")): x["extra"] = jload(q["extra"])
         ss["xhttpSettings"] = x
     if jload(q.get("fm", "")): ss["finalmask"] = jload(q["fm"])
-    return {"protocol": "vless", "settings": {"vnext": [{"address": addr, "port": port, "users": [user]}]}, "streamSettings": ss}
+    flat = {"address": addr, "port": port, "id": user["id"], "encryption": user.get("encryption", "none")}
+    if user.get("flow"): flat["flow"] = user["flow"]
+    return {"protocol": "vless", "settings": flat, "streamSettings": ss}
 
 def curl(port, url, body=False):
     r = subprocess.run(["curl", "-s", "-o", "-" if body else "/dev/null", "--max-time", "8",

@@ -72,13 +72,18 @@ def build_outbound(link):
         ss["xhttpSettings"] = xs
     if sec == "reality" or first(q, "tfo") == "1":
         ss["sockopt"] = {"tcpFastOpen": True, "tcpNoDelay": True}
-    user = {"id": u.username, "encryption": first(q, "encryption", "none")}
+    settings = {
+        "address": u.hostname,
+        "port": u.port or 443,
+        "id": u.username,
+        "encryption": first(q, "encryption", "none"),
+    }
     if first(q, "flow"):
-        user["flow"] = first(q, "flow")
+        settings["flow"] = first(q, "flow")
     return {
         "tag": name,
         "protocol": "vless",
-        "settings": {"vnext": [{"address": u.hostname, "port": u.port or 443, "users": [user]}]},
+        "settings": settings,
         "streamSettings": ss,
     }
 
@@ -101,7 +106,7 @@ if vps_ip:
 
 node_hosts = set(filter(None, [reality_domain, cdn_domain] + sys.argv[6:]))
 for ob in outbounds:
-    addr = ob.get("settings", {}).get("vnext", [{}])[0].get("address")
+    addr = ob.get("settings", {}).get("address") or ob.get("settings", {}).get("vnext", [{}])[0].get("address")
     if addr:
         if addr.replace(".", "").isdigit() or ":" in addr:
             if addr not in direct_ips:
@@ -140,7 +145,7 @@ for osname, tun in TUN.items():
         }],
         "outbounds": outbounds + [
             {"tag": "direct", "protocol": "freedom"},
-            {"tag": "block", "protocol": "blackhole"},
+            {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block"}]}},
             {"tag": "dns-out", "protocol": "dns"},
         ],
         "observatory": {
