@@ -10,17 +10,15 @@ run_xray_official_install() {
 # ==================================================
 # Xray 安装与服务配置
 # ==================================================
-
-# ==================================================
-# 内核版本闸门（v4.0.0）
+# 内核最低版本（不再向下兼容）
 # --------------------------------------------------
-# 两个直连 UDP 节点（h3-direct / Hysteria2-obfs）要求 Xray 官方正式版 >= 26.3.27：
-#   1. Hysteria2 inbound 在官方正式版 v26.3.27 加入；
-#   2. 配合内核级 Netfilter (iptables) 令牌桶限速与 INVALID 包拦截，具备全面抗 QDoS 洪泛能力。
-# 版本不足时把两个开关置 false，只保留 3 条能用的节点，不中断安装（L1）。
-XRAY_MIN_VER_UDP="26.3.27"
+# 服务端配置与全部客户端/探针模板只使用 26.12.22 起的 Schema：
+#   freedom.settings.firewall（规则内 delay）、freedom + firewall.reply 取代 blackhole、
+#   扁平 VLESS outbound settings（无 vnext）、udp+local:// DNS。
+# 低于该版本的内核解析不了这些字段，所以安装时自动升到最新正式版，升不上去就中止，
+# 不再为旧内核保留回退分支，也不再把节点悄悄关掉。
+XRAY_MIN_VER="26.12.22"
 
-# ver_ge A B —— A >= B ? 用 sort -V 做版本比较，不做字符串比较
 # 目标 Xray 版本：显式 XRAY_VERSION 优先；否则默认跟随 pre-release 通道取 GitHub 最新 tag，
 # 这样新装节点直接拿到最新特性。XRAY_CHANNEL=stable 取最新正式版；查询失败回退 XRAY_DEFAULT_VERSION。
 resolve_xray_target_ver() {
@@ -28,111 +26,33 @@ resolve_xray_target_ver() {
   local url="https://api.github.com/repos/XTLS/Xray-core/releases" tag
   [[ "${XRAY_CHANNEL:-stable}" != "prerelease" ]] && url="${url}/latest"
   tag=$(curl -fsSL --max-time 15 "$url" 2>/dev/null | grep -m1 '"tag_name"' | cut -d'"' -f4)
-  printf '%s' "${tag#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' && printf '%s' "${tag#v}" || printf '%s' "${XRAY_DEFAULT_VERSION:-26.10.21}"
+  printf '%s' "${tag#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' && printf '%s' "${tag#v}" || printf '%s' "${XRAY_DEFAULT_VERSION:-26.12.22}"
 }
 
+# ver_ge A B —— A >= B ? 用 sort -V 做版本比较，不做字符串比较
 ver_ge() {
   [[ "$1" == "$2" ]] && return 0
   [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" == "$2" ]]
 }
 
-require_xray_version_for_udp() {
-  [[ "${FEATURE_H3_DIRECT:-false}" == true || "${FEATURE_HY2:-false}" == true ]] || return 0
 
+require_xray_min_version() {
   local raw ver
   raw=$(/usr/local/bin/xray version 2>/dev/null | head -1)
-  # 形如 "Xray 26.7.28 (Xray, Penetrates Everything.) ..."，取第一个 x.y.z
+  # 形如 "Xray 26.12.22 (Xray, Penetrates Everything.) ..."，取第一个 x.y.z
   ver=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<< "$raw" | head -1)
-
-  if [[ -z "$ver" ]]; then
-    warn "无法解析 Xray 版本（输出: ${raw:-空}），保守起见禁用两个直连 UDP 节点"
-    FEATURE_H3_DIRECT=false
-    FEATURE_HY2=false
-    return 0
-  fi
-
-  if ver_ge "$ver" "$XRAY_MIN_VER_UDP"; then
-    info "Xray ${ver} >= ${XRAY_MIN_VER_UDP}，h3-direct 与 Hysteria2 节点可用"
-  else
-    warn "Xray ${ver} < ${XRAY_MIN_VER_UDP}，已禁用 h3-direct 与 Hysteria2 两个直连 UDP 节点"
-    warn "原因: Hysteria2 inbound 需官方正式版 26.3.27+"
-    warn "升级方法: ${MANAGE_CMD} update  （或删除 /usr/local/bin/xray 后重跑本脚本）"
-    FEATURE_H3_DIRECT=false
-    FEATURE_HY2=false
-  fi
+  [[ -n "$ver" ]] || error "无法解析 Xray 版本（输出: ${raw:-空}）。请删除 /usr/local/bin/xray 后重跑本脚本。"
+  ver_ge "$ver" "$XRAY_MIN_VER" \
+    || error "Xray ${ver} < ${XRAY_MIN_VER}：本项目不再兼容旧内核。执行 ${MANAGE_CMD} update 升级到最新正式版后重跑。"
+  info "Xray ${ver} >= ${XRAY_MIN_VER}"
 }
 
 # 直连 UDP 端口与既有扩展的互检。基础安装无任何 UDP 监听，但两个扩展会占用：
 #   extensions/quic-h3        默认 UDP 443  （/etc/xhttp-cdn/quic-h3.env）
 #   extensions/common-nodes   默认 UDP 8446 （/etc/hysteria/config.yaml）
-# 纯 Xray 方案下这两个扩展已无必要，同时存在会抢同一个端口。
-# 旧版 UDP 组件的自动迁移（v4.0.1）
-# --------------------------------------------------
-# v4.0.0 起 Hysteria2 与 h3 直连都由 Xray 原生提供，早期版本的两个扩展
-# （add-quic.sh 的独立 hysteria 二进制、add-quic-h3.sh 的 nginx quic 段）
-# 会抢同一批 UDP 端口。这些组件本来就是本项目自己装的，所以由本脚本自动接管，
-# 而不是报错要求用户手工卸载——挡住用户的结果是他们继续用没有 obfs 的旧节点。
-#
-# 设 KEEP_LEGACY_UDP=true 可保留旧组件，此时改为关闭新节点避免端口冲突。
-LEGACY_BACKUP_DIR="/var/backups/xray-xhttp-migrate"
+# 纯 Xray 方案下这两个扩展已无必要，同时存在会抢同一个端口，由下面的检查把对应节点关掉。
 
-migrate_legacy_udp_components() {
-  local hy_conf="/etc/hysteria/config.yaml"
-  local h3_env="/etc/xhttp-cdn/quic-h3.env"
-  local nginx_conf="/etc/nginx/nginx.conf"
-  local found=false stamp
-  stamp="$(date +%Y%m%d-%H%M%S)"
-
-  [[ -f "$hy_conf" || -f "$h3_env" ]] && found=true
-  [[ "$found" == true ]] || return 0
-
-  if [[ "${KEEP_LEGACY_UDP:-false}" == true ]]; then
-    warn "KEEP_LEGACY_UDP=true：保留旧的独立 UDP 组件，改为关闭 Xray 原生的两个新节点"
-    [[ -f "$hy_conf" ]] && { FEATURE_HY2_OBFS=false; warn "  → Hysteria2-obfs 已关闭（旧的独立 hysteria 占用 8446）；Hysteria2-H3（UDP 443）不受影响"; }
-    [[ -f "$h3_env" ]] && { FEATURE_H3_DIRECT=false; warn "  → h3-direct 已关闭"; }
-    return 0
-  fi
-
-  info "检测到旧版 UDP 组件，开始自动迁移到 Xray 原生实现..."
-  install -d -m 700 "$LEGACY_BACKUP_DIR" 2>/dev/null || true
-
-  # ---- 独立 hysteria 二进制 → Xray 原生 hysteria inbound ----
-  if [[ -f "$hy_conf" ]]; then
-    cp -a "$hy_conf" "${LEGACY_BACKUP_DIR}/hysteria-config.yaml.${stamp}" 2>/dev/null || true
-    if [[ "$SERVICE_TYPE" == "systemd" ]]; then
-      systemctl disable --now hysteria-server >/dev/null 2>&1 || true
-    else
-      rc-service hysteria-server stop >/dev/null 2>&1 || true
-      rc-update del hysteria-server default >/dev/null 2>&1 || true
-    fi
-    rm -f "$hy_conf" 2>/dev/null || true
-    rm -f /etc/systemd/system/hysteria-server.service /etc/init.d/hysteria-server 2>/dev/null || true
-    info "  已停用旧版独立 hysteria 服务配置（配置备份于 ${LEGACY_BACKUP_DIR}）"
-    info "  Hysteria2 改由 Xray 原生 inbound 提供，本次起带 Salamander 混淆"
-  fi
-
-  # ---- add-quic-h3 的 nginx quic 段 → Xray 自己监听 UDP ----
-  # 不删掉的话 nginx 会继续占 UDP 443，Xray 的 h3-direct 无法 bind。
-  if [[ -f "$h3_env" ]]; then
-    if [[ -f "$nginx_conf" ]]; then
-      cp -a "$nginx_conf" "${LEGACY_BACKUP_DIR}/nginx.conf.${stamp}" 2>/dev/null || true
-      sed -i '/# BEGIN quic-h3/,/# END quic-h3/d' "$nginx_conf" 2>/dev/null || true
-      sed -i '/# BEGIN quic xhttp/,/# END quic xhttp/d' "$nginx_conf" 2>/dev/null || true
-      if command -v nginx >/dev/null 2>&1 && ! nginx -t >/dev/null 2>&1; then
-        warn "  移除 nginx quic 段后 nginx -t 未通过，已还原该文件"
-        cp -a "${LEGACY_BACKUP_DIR}/nginx.conf.${stamp}" "$nginx_conf" 2>/dev/null || true
-      else
-        info "  已从 nginx 移除 quic 监听段（改由 Xray 自己 bind UDP ${H3_PORT}）"
-      fi
-    fi
-    rm -f "$h3_env" 2>/dev/null || true
-  fi
-
-  [[ "$SERVICE_TYPE" == "systemd" ]] && systemctl daemon-reload >/dev/null 2>&1 || true
-  info "旧版 UDP 组件迁移完成，回滚可用 ${LEGACY_BACKUP_DIR} 中的备份"
-}
-
-# 迁移之后仍要确认端口确实空了出来——迁移可能因权限或非常规安装而部分失败。
+# 确认直连端口确实空着：被其他进程占用时对应节点自动关闭（不中止安装）。
 check_udp_port_conflict() {
   command -v ss >/dev/null 2>&1 || return 0
   local p
@@ -198,22 +118,17 @@ install_xray() {
     else
       info "Xray already installed: ${cur:-unknown} ($sys_arch)"
 
-      # 已装但版本低于两个 UDP 节点的下限时**自动升级**，而不是跳过后再把节点关掉。
-      # 用户重跑安装脚本的意图就是让新功能生效；停在旧版只会让他们拿到一份
-      # 静默缺少 Hysteria2/h3 的配置，还以为是自己配错了。
-      if [[ "${FEATURE_H3_DIRECT:-false}" == true || "${FEATURE_HY2:-false}" == true ]]; then
-        if [[ -n "$cur" ]] && ! ver_ge "$cur" "$XRAY_MIN_VER_UDP"; then
-          warn "当前 Xray ${cur} 低于直连 UDP 节点所需的 ${XRAY_MIN_VER_UDP}，正在自动升级..."
-          local target_ver="$(resolve_xray_target_ver)"
-          if [[ "$OS_ID" != "alpine" ]]; then
-            local install_flag=""
-            [[ -n "$target_ver" && "$target_ver" != "latest" ]] && install_flag="--version v${target_ver#v}"
-            run_xray_official_install $install_flag \
-              || warn "自动升级失败，将按现有版本继续（两个直连 UDP 节点会被关闭）"
-            info "升级后版本: $(/usr/local/bin/xray version 2>/dev/null | head -1 || echo unknown)"
-          else
-            warn "Alpine 下不自动升级，请手动更新后重跑（${MANAGE_CMD} update）"
-          fi
+      # 已装版本低于 XRAY_MIN_VER 时**自动升级**到目标版本；升不上去由 require_xray_min_version 中止安装。
+      if ! ver_ge "$cur" "$XRAY_MIN_VER"; then
+        warn "当前 Xray ${cur} 低于最低版本 ${XRAY_MIN_VER}，正在自动升级..."
+        local target_ver="$(resolve_xray_target_ver)"
+        ver_ge "$target_ver" "$XRAY_MIN_VER" || error "目标版本 ${target_ver} 低于最低版本 ${XRAY_MIN_VER}（XRAY_VERSION 设得太低）"
+        if [[ "$OS_ID" != "alpine" ]]; then
+          run_xray_official_install --version "v${target_ver#v}" \
+            || warn "自动升级失败，稍后版本检查会中止安装"
+          info "升级后版本: $(/usr/local/bin/xray version 2>/dev/null | head -1 || echo unknown)"
+        else
+          warn "Alpine 下不自动升级，请手动更新后重跑（${MANAGE_CMD} update）"
         fi
       fi
       return

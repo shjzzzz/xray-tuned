@@ -156,16 +156,6 @@ else
   REALITY_MAX_TIME_DIFF_JSON=""
 fi
 
-# Reality minClientVer 控制：
-# 若 REALITY_MIN_CLIENT_VER 设定且不为 none / default / off，注入 minClientVer 配置
-if [[ -n "$REALITY_MIN_CLIENT_VER" && "$REALITY_MIN_CLIENT_VER" != "none" && "$REALITY_MIN_CLIENT_VER" != "default" && "$REALITY_MIN_CLIENT_VER" != "off" ]]; then
-  REALITY_MIN_CLIENT_VER_JSON=$',\n                    "minClientVer": "'"${REALITY_MIN_CLIENT_VER}"'"'
-  info "Reality 最低客户端版本设为: ${REALITY_MIN_CLIENT_VER}（兼容模式：支持 mihomo/Clash/sing-box）"
-else
-  REALITY_MIN_CLIENT_VER_JSON=""
-  info "Reality 最低客户端版本: 未指定（严格模式：使用 Xray 内核默认版本）"
-fi
-
 # ==================================================
 # 直连 UDP inbound（v4.0.0）
 # --------------------------------------------------
@@ -252,7 +242,7 @@ xray_reality_pq_vision_inbound() {
                     "privateKey": "${PRIVATE_KEY}",
                     "shortIds": [
                         "${SHORT_ID}"
-                    ]${REALITY_MAX_TIME_DIFF_JSON}${REALITY_MIN_CLIENT_VER_JSON}
+                    ]${REALITY_MAX_TIME_DIFF_JSON}
                 }${REALITY_SOCKOPT_JSON}
             },
             "sniffing": {
@@ -805,7 +795,6 @@ info "写入 ${NODE_ENV_FILE} ..."
   printf 'FEATURE_REALITY_UP_CDN_DOWN=%q\n' "${FEATURE_REALITY_UP_CDN_DOWN:-false}"
   printf 'FEATURE_UP_CDN_DOWN_MIHOMO=%q\n'  "${FEATURE_UP_CDN_DOWN_MIHOMO:-${FEATURE_REALITY_UP_CDN_DOWN:-false}}"
   printf 'FEATURE_CDN_UP_REALITY_DOWN=%q\n' "${FEATURE_CDN_UP_REALITY_DOWN:-false}"
-  printf 'REALITY_MIN_CLIENT_VER=%q\n' "${REALITY_MIN_CLIENT_VER:-default}"
   printf 'REALITY_MAX_TIME_DIFF=%q\n'  "${REALITY_MAX_TIME_DIFF:-}"
   printf 'FEATURE_CDN_ECH=%q\n'   "$FEATURE_CDN_ECH"
   printf 'CDN_ECH_ENABLED=%q\n'   "$CDN_ECH_ENABLED"
@@ -820,7 +809,6 @@ info "写入 ${NODE_ENV_FILE} ..."
   printf 'XDRIVE_ENCRYPTION=%q\n'     "${XDRIVE_ENCRYPTION:-}"
   printf 'XDRIVE_DECRYPTION=%q\n'     "${XDRIVE_DECRYPTION:-}"
   printf 'FEATURE_NOISE_EXP=%q\n'      "${FEATURE_NOISE_EXP:-false}"
-  printf 'FEATURE_NOISE_LINKS=%q\n'    "${FEATURE_NOISE_LINKS:-false}"
   printf 'FEATURE_REALITY_VISION=%q\n'  "${FEATURE_REALITY_VISION:-false}"
   printf 'FEATURE_REALITY_XHTTP=%q\n'   "${FEATURE_REALITY_XHTTP:-true}"
   printf 'FEATURE_TLS_PQ_XHTTP=%q\n'    "${FEATURE_TLS_PQ_XHTTP:-true}"

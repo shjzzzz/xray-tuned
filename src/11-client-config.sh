@@ -266,8 +266,7 @@ else
 fi
 
 # v4.0.0 节点集：3 条 QUIC/h3 + 2 条 TCP 兜底，全部由 Xray 单核心提供。
-# 两条直连 UDP 节点（h3-direct / Hysteria2）依赖 Xray 官方正式版 ≥26.3.27，低版本时
-# FEATURE_H3_DIRECT / FEATURE_HY2 会在 03-xray-install.sh 里被置 false，
+# 两条直连 UDP 节点（h3-direct / Hysteria2）在端口被占用时会被 check_udp_port_conflict 置 false，
 # 此处渲染为空行，随后的 sed 删掉——空行若进了 base64 订阅会变成一条空节点。
 # L19：同一节点的 URI 版与 mihomo 版是两处独立代码，必须同时处理。
 #
@@ -359,9 +358,8 @@ hy2_client_fm_param() {
   [[ -n "$mport" ]] && qp+=",\"udpHop\":{\"ports\":\"${mport//:/-}\",\"interval\":\"30\"}"
   qp+=',"keepAlivePeriod":10,"initStreamReceiveWindow":8388608,"maxStreamReceiveWindow":67108864,"initConnectionReceiveWindow":16777216,"maxConnectionReceiveWindow":134217728'
   local noise_item=""
-  # 链接里的 noise 项只在 FEATURE_NOISE_LINKS=true 时写：noise 的 exp 类型是 Xray 26.9.30 才有的，
-  # 26.3.27 / 26.7.28 / 26.9.9 的客户端内核解析到它会「failed to build outbound config」，v2rayN 报「运行内核失败」。
-  if [[ "${FEATURE_NOISE_EXP:-false}" == true && "${FEATURE_NOISE_LINKS:-false}" == true ]]; then
+  # 不再向下兼容：服务端开 noise 时，客户端链接一律带 noise（需要客户端内核 >= 26.9.30，当前最低要求更高）。
+  if [[ "${FEATURE_NOISE_EXP:-false}" == true ]]; then
     noise_item="{\"type\":\"noise\",\"settings\":{\"noise\":[{\"type\":\"exp\",\"packet\":\"${NOISE_EXP_PACKET:-<b 16030100><r 32><t><c><rd 8>}\",\"delay\":\"${NOISE_EXP_DELAY:-10-50}\"}]}}"
   fi
   if [[ -n "$obfs" ]]; then

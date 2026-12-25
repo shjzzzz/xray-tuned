@@ -82,3 +82,11 @@
 ## 12. 单节点客户端与服务端参数对齐红线 (2026-12-06)
 - **Hysteria2 默认 BBR 严禁默认 1000 Mbps Brutal**：服务端已固定 `congestion: "bbr"`；若客户端默认注入 `upmbps=1000&downmbps=1000` / Brutal，在国内家宽（30–100Mbps 上行）或蜂窝网下会严重发包过载、触发 ISP UDP QoS 限速与丢包雪崩。客户端必须默认不写 `up`/`down`（走 BBR），并在 Mihomo 启用 `fast-open: true`；仅当用户显式设置 `HY2_UP_MBPS` / `HY2_DOWN_MBPS` 时才启用 Brutal。
 - **XHTTP-Direct-H3 客户端参数对齐**：URI `fm.quicParams` 必须包含 `"congestion":"bbr"` 与 `"keepAlivePeriod":10`（防空闲 30s 断连）并附带 `packetEncoding=xudp`；Mihomo `reuse-settings` 必须对齐服务端 `scStreamUpServerSecs: "300-600"`（使用 `8-16 / 16-32 / 100-200 / 300-600`）并补齐 `packet-encoding: xudp`。
+
+## 13. 不再向下兼容：只认最新内核，旧兼容层一律删除 (2026-12-25)
+- **决定**：xray-tuned 1.1.15 起只面向最新 Xray 正式版（硬下限 `XRAY_MIN_VER=26.12.22`，服务端模板/客户端模板/探针全部只用该版本的 Schema）。低于下限的内核先自动升级，升不上去就中止安装，**不再把节点悄悄关掉**。
+- **已删除的兼容层**：`xray-legacy` + `xray-reality.service` 拆分（`09a-reality-legacy.sh`、`xh-split-config.py`）；`minClientVer`、`xh minversion`、`REALITY_MIN_CLIENT_VER`（及 `MIN_CLIENT_VER`/`MINVERSION`/`MIN_VERSION` 别名）——REALITY 永远严格模式；`FEATURE_NOISE_LINKS`（服务端开 noise，客户端链接就带 noise）；按功能分档的版本闸门 `XRAY_MIN_VER_UDP`；旧独立 hysteria / nginx quic 段的自动迁移 `migrate_legacy_udp_components` 与 `KEEP_LEGACY_UDP`；`06-tuning-lib.sh` 里 370 行无人调用的 `_legacy_apply_system_tuning_unused`。
+- **防范规则**：
+  1. 不要再加“旧内核回退分支”或“兼容开关”；要支持更老的客户端，请显式 pin 旧版本 tag 的安装脚本，而不是在主线里留兼容代码；
+  2. 提高下限时同时改 `src/03-xray-install.sh` 与 `src/manage/00-header.sh` 两处 `XRAY_MIN_VER`，并更新 `XRAY_DEFAULT_VERSION`、`.github/scripts/build-install.sh` 的 profile 与 README 徽章；
+  3. 老用户升级：重跑安装命令即可（旧内核自动升级）；旧的 `minClientVer` 字段会随新配置生成而消失，REALITY 随之变成严格模式。

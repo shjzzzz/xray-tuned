@@ -95,10 +95,8 @@
                     "privateKey": "${PRIVATE_KEY}",
                     "shortIds": [
                         "${SHORT_ID}"
-                    ]${REALITY_MAX_TIME_DIFF_JSON}${REALITY_MIN_CLIENT_VER_JSON}
-                    // minClientVer：客户端最低版本控制（默认不写，用最新 Xray 内核默认值；兼容老客户端用 xh minversion 1.8.0）。
-                    // 可通过环境变量 REALITY_MIN_CLIENT_VER 或 xh minversion 管理。
-                    // 若设为 none 或 default 则不包含该行，使用 Xray-core 内核默认版本（严格模式）。
+                    ]${REALITY_MAX_TIME_DIFF_JSON}
+                    // 严格模式：不写 minClientVer，使用 Xray-core 内核默认下限，只放行新内核客户端（不再向下兼容）。
                 }${REALITY_SOCKOPT_JSON}
             },
             "sniffing": {

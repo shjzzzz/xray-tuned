@@ -37,7 +37,6 @@ xray-xhttp 全能管理命令 (v${XH_VERSION:-5.2.2})
   xh h2direct [on|off]  XHTTP-Direct-H2 直连节点开关
   xh cdnh2 [on|off]     CDN TCP(h2) 节点开关
   xh cdnh3 [on|off]     CDN QUIC(h3) 节点开关
-  xh minversion [show|on|off|<ver>] Reality 客户端最低版本控制 (1.8.0 兼容模式)
   xh timediff [show|on [毫秒]|off]  Reality maxTimeDiff 时间差校验
   xh ech [show|on|off]  Cloudflare CDN ECH 加密 SNI 开关
   xh block [show|cn on|off|ads on|off]  出站屏蔽回国 IP / 广告域名
@@ -104,7 +103,6 @@ case "${1:-}" in
   keepalive)  shift; cmd_keepalive "$@" ;;
   autoupdate) shift; cmd_autoupdate "$@" ;;
   selfupdate|self-update) shift; cmd_selfupdate "$@" ;;
-  minversion) shift; cmd_minversion "$@" ;;
   cdnh2)      shift; cmd_cdnh2 "$@" ;;
   cdnh3)      shift; cmd_cdnh3 "$@" ;;
   h3direct)   shift; cmd_h3direct "$@" ;;

@@ -15,7 +15,7 @@ cmd_conflict() {
 #   2. Vless-xhttp-h3-direct / Hysteria2-obfs —— 由 **Xray 自己 bind UDP**，
 #      既不经 nginx 也没有独立 hysteria 二进制。查的是 xray 进程的监听。
 #   3. add-quic-h3 扩展的节点 —— 由 nginx listen quic 提供（下方单独检查）。
-# 判据：1 通而 2 全不通 → 云厂商安全组没放行 UDP，或内核 <26.3.27。
+# 判据：1 通而 2 全不通 → 云厂商安全组没放行 UDP。
 # UDP 端口劫持自检。
 # 背景：Hysteria2 端口跳跃靠 nat 表里的「端口段」规则（DNAT/REDIRECT）实现。
 # 这类规则按端口范围匹配，会把落在范围内的**任何**本机 UDP 服务端口一并改写。
@@ -155,7 +155,7 @@ cmd_diag() {
       if ss -lnup 2>/dev/null | grep -qE ":${HY2_PORT}\b"; then
         chk "Hysteria2 已监听 UDP ${HY2_PORT}" 0
       else
-        chk "Hysteria2 未监听 UDP ${HY2_PORT}" 1 "查 ${MANAGE_CMD} log xray；确认内核 ≥26.3.27"
+        chk "Hysteria2 未监听 UDP ${HY2_PORT}" 1 "查 ${MANAGE_CMD} log xray"
       fi
     fi
     if [[ "${FEATURE_MASQUE:-false}" == true ]]; then
@@ -170,15 +170,14 @@ cmd_diag() {
     fi
   fi
 
-  # 内核版本闸门：低于 26.3.27 时缺少原生 Hysteria 2 inbound。
-  if [[ "${FEATURE_HY2:-false}" == true || "${FEATURE_H3_DIRECT:-false}" == true ]]; then
-    XV=$([[ -x "$XRAY_BIN" ]] && "$XRAY_BIN" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-    if [[ -n "$XV" ]]; then
-      if [[ "$(printf '%s\n26.3.27\n' "$XV" | sort -V | head -n1)" == "26.3.27" ]]; then
-        chk "Xray ${XV} ≥ 26.3.27（Hysteria2、XHTTP 与 v26.9.30+ 特性可用）" 0
-      else
-        chk "Xray ${XV} < 26.3.27" 1 "当前内核版本低于 26.3.27，缺少 Hysteria 2 原生支持，执行 ${MANAGE_CMD} update"
-      fi
+
+  # 内核最低版本（不再向下兼容）：低于 XRAY_MIN_VER 时配置里的新 Schema 字段无法解析。
+  XV=$([[ -x "$XRAY_BIN" ]] && "$XRAY_BIN" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+  if [[ -n "$XV" ]]; then
+    if ver_ge "$XV" "${XRAY_MIN_VER:-26.12.22}"; then
+      chk "Xray ${XV} ≥ ${XRAY_MIN_VER:-26.12.22}（最低支持版本）" 0
+    else
+      chk "Xray ${XV} < ${XRAY_MIN_VER:-26.12.22}" 1 "内核低于最低支持版本，执行 ${MANAGE_CMD} update"
     fi
   fi
 

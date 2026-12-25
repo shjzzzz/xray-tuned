@@ -75,7 +75,7 @@ platform_profile() {
   fi
 }
 
-# 必需命令自检：缺了 python3 会让 xh minversion / ech / block / timediff 等管理命令静默失效。
+# 必需命令自检：缺了 python3 会让 xh ech / block / timediff 等管理命令静默失效。
 check_required_cmds() {
   local c miss=""
   for c in curl openssl python3 iptables; do command -v "$c" >/dev/null 2>&1 || miss="$miss $c"; done
@@ -315,12 +315,8 @@ if [[ "$H2_PORT" == "$H3_PORT" || "$H2_PORT" == "$HY2_PORT" || "$H2_PORT" == "$H
   H2_PORT=8445
 fi
 
-# 顺序不能调换，三者依次收窄「哪些新节点真的可用」：
-#   1. 版本闸门   —— 内核 <26.3.27 时关掉两个新节点
-#   2. 旧组件迁移 —— 停用独立 hysteria / nginx quic 段，把 UDP 端口腾出来
-#   3. 端口复查   —— 迁移后仍被占用的，对应节点自动关闭（不中止安装）
-require_xray_version_for_udp
-migrate_legacy_udp_components
+# 不再向下兼容：内核低于 XRAY_MIN_VER 直接中止安装（不再静默关节点），随后复查端口占用。
+require_xray_min_version
 check_udp_port_conflict
 ensure_firewall_ports
 

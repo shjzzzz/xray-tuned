@@ -12,6 +12,8 @@ info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail()  { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
+XRAY_MIN_VER="26.12.22"   # 与 src/03-xray-install.sh 保持一致：不再兼容更低内核
+
 ver_ge() {
   [[ "$1" == "$2" ]] && return 0
   local lowest

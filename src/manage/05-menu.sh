@@ -84,7 +84,6 @@ _menu_define() {
     "XHTTP-Direct-H2 直连管理 (h2direct)::menu_onoff cmd_h2direct"
     "CDN TCP(h2) 节点开关 (cdnh2)::menu_onoff cmd_cdnh2"
     "CDN QUIC(h3) 节点开关 (cdnh3)::menu_onoff cmd_cdnh3"
-    "Reality 兼容模式与最低版本 (minversion)::menu_choose MENU_MINVER"
     "Reality 时间差校验 (timediff)::menu_choose MENU_TIMEDIFF"
     "出站分流：屏蔽回国 IP / 广告域名 (block)::menu_choose MENU_BLOCK")
 
@@ -122,11 +121,6 @@ _menu_define() {
     "开启 Hysteria2 混淆节点::cmd_hy2 obfs on"
     "关闭 Hysteria2 混淆节点::cmd_hy2 obfs off")
 
-  MENU_MINVER=("Reality 最低客户端版本"
-    "查看状态::cmd_minversion show"
-    "开启兼容模式::cmd_minversion on"
-    "关闭（使用内核默认版本）::cmd_minversion off"
-    "指定版本号…::menu_ask 版本号(如1.8.0) cmd_minversion")
 
   MENU_TIMEDIFF=("Reality 时间差校验"
     "查看状态::cmd_timediff show"

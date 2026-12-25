@@ -18,13 +18,7 @@ cmd_info() {
   [[ "${FEATURE_XPADDING:-false}" == true ]] && \
     echo "  xpadding 字段:   header=${XHTTP_PADDING_HEADER} key=${XHTTP_PADDING_KEY}"
   echo "  CDN ECH:         ${CDN_ECH_ENABLED:-false}"
-  local cur_minver
-  cur_minver=$(grep -o '"minClientVer"[[:space:]]*:[[:space:]]*"[^"]*"' "$XRAY_CONF" 2>/dev/null | head -1 | cut -d'"' -f4 || echo "")
-  if [[ -n "$cur_minver" ]]; then
-    echo "  minClientVer:    ${cur_minver}（兼容模式：支持 mihomo/Clash/sing-box）"
-  else
-    echo "  minClientVer:    未设置（严格模式：Xray 内核默认）"
-  fi
+  echo "  内核最低版本:    ${XRAY_MIN_VER}（REALITY 严格模式，不再向下兼容）"
   echo ""
   echo -e "${CYAN}[+] 直连 UDP 节点${NC}"
   if [[ "${FEATURE_H3_DIRECT:-false}" == true ]]; then
@@ -586,131 +580,6 @@ TDPY
     fail "配置测试失败，已自动恢复原配置"
   fi
 }
-cmd_minversion() {
-  local action="${1:-show}"
-  local target_ver="${2:-1.8.0}"
-  case "$action" in
-    show|status)
-      local cur_minver
-      cur_minver=$(grep -o '"minClientVer"[[:space:]]*:[[:space:]]*"[^"]*"' "$XRAY_CONF" 2>/dev/null | head -1 | cut -d'"' -f4 || echo "")
-      echo ""
-      echo -e "${CYAN}=== Reality minClientVer (minversion) 状态 ===${NC}"
-      if [[ -n "$cur_minver" ]]; then
-        echo -e "  当前状态:       ${GREEN}${cur_minver}${NC} (兼容模式：允许 mihomo / Clash / sing-box 客户端握手)"
-      else
-        echo -e "  当前状态:       ${YELLOW}未设置${NC} (严格模式：使用 Xray-core 内核默认版本)"
-      fi
-      local env_ver="${REALITY_MIN_CLIENT_VER:-}"
-      [[ -n "$env_ver" ]] && echo -e "  node.env 设定:  ${env_ver}"
-      local cur_core_ver
-      cur_core_ver=$("$XRAY_BIN" version 2>/dev/null | head -1 | awk '{print $2}')
-      cur_core_ver="${cur_core_ver#v}"
-      [[ -n "$cur_core_ver" ]] && echo -e "  Xray 内核版本:  ${cur_core_ver}"
-      if [[ -n "$cur_core_ver" ]] && ver_ge "$cur_core_ver" "26.9.8"; then
-        echo ""
-        echo -e "  ${YELLOW}ℹ️ 提示：当前 Xray 内核为 v${cur_core_ver} (>= 26.9.8)${NC}"
-        echo -e "  该版本在 REALITY 中启用了后量子混合密钥 (X25519MLKEM768) 握手强校验防 GFW 探测。"
-        echo -e "  客户端若使用 REALITY 需支持后量子混合算法；或使用订阅中的 XHTTP / H3 / H2 / Hysteria2 节点。"
-      fi
-      echo ""
-      echo -e "说明："
-      echo -e "  • 开启兼容（1.8.0）：支持 mihomo、Clash Meta、sing-box 等非 Xray 官方客户端正常握手。"
-      echo -e "  • 关闭兼容（off / default）：恢复内核最新默认限制，非同代 Xray 客户端将握手失败。"
-      echo -e "  • 快捷命令:"
-      echo -e "      ${MANAGE_CMD} minversion on [版本号]     # 开启兼容模式（1.8.0，默认关闭）"
-      echo -e "      ${MANAGE_CMD} minversion off            # 切换为严格模式（内核默认）"
-      echo -e "      ${MANAGE_CMD} minversion set <版本号>   # 指定具体最低版本"
-      echo ""
-      ;;
-    on|set)
-      local ver="$target_ver"
-      [[ -z "$ver" || "$ver" == "on" ]] && ver="1.8.0"
-      [[ -f "$XRAY_CONF" ]] || fail "未找到 Xray 配置文件: $XRAY_CONF"
-
-      local bak="${XRAY_CONF}.bak-minver"
-      cp -a "$XRAY_CONF" "$bak"
-
-      python3 -c "
-import re, sys
-
-cfg = '$XRAY_CONF'
-ver = '$ver'
-with open(cfg, 'r', encoding='utf-8') as f:
-    text = f.read()
-
-if re.search(r'\"minClientVer\"\s*:', text):
-    text = re.sub(r'(\"minClientVer\"\s*:\s*)\"[^\"]*\"', lambda m: f'{m.group(1)}\"{ver}\"', text, count=1)
-else:
-    m = re.search(r'(\"shortIds\"\s*:\s*\[[^\]]*\])', text)
-    if m:
-        text = text[:m.end()] + f',\n                    \"minClientVer\": \"{ver}\"' + text[m.end():]
-    else:
-        sys.exit(1)
-
-with open(cfg, 'w', encoding='utf-8') as f:
-    f.write(text)
-" 2>/dev/null || {
-        if grep -q '"minClientVer"' "$XRAY_CONF"; then
-          sed -i -E "s/\"minClientVer\"[[:space:]]*:[[:space:]]*\"[^\"]*\"/\"minClientVer\": \"${ver}\"/" "$XRAY_CONF"
-        fi
-      }
-
-      if "$XRAY_BIN" run -test -c "$XRAY_CONF" >/dev/null 2>&1; then
-        rm -f "$bak"
-        svc restart xray
-        update_node_env "REALITY_MIN_CLIENT_VER" "$ver"
-        info "已成功开启 Reality 兼容模式，minClientVer 设为: ${ver}，并重启 xray 服务"
-      else
-        warn "Xray 配置文件测试失败，正在回滚..."
-        mv -f "$bak" "$XRAY_CONF"
-        fail "配置测试失败，已自动恢复原配置"
-      fi
-      ;;
-    off|default|none)
-      [[ -f "$XRAY_CONF" ]] || fail "未找到 Xray 配置文件: $XRAY_CONF"
-
-      local bak="${XRAY_CONF}.bak-minver"
-      cp -a "$XRAY_CONF" "$bak"
-
-      python3 -c "
-import re, sys
-
-cfg = '$XRAY_CONF'
-with open(cfg, 'r', encoding='utf-8') as f:
-    text = f.read()
-
-text = re.sub(r',\s*(//[^\n]*\n\s*)?\"minClientVer\"\s*:\s*\"[^\"]*\"', '', text, count=1)
-text = re.sub(r'\"minClientVer\"\s*:\s*\"[^\"]*\"\s*,?', '', text, count=1)
-
-with open(cfg, 'w', encoding='utf-8') as f:
-    f.write(text)
-" 2>/dev/null || true
-
-      if "$XRAY_BIN" run -test -c "$XRAY_CONF" >/dev/null 2>&1; then
-        rm -f "$bak"
-        svc restart xray
-        update_node_env "REALITY_MIN_CLIENT_VER" "default"
-        info "已关闭 minClientVer，已恢复为 Xray-core 内核默认版本（严格模式），并重启 xray 服务"
-      else
-        warn "Xray 配置文件测试失败，正在回滚..."
-        mv -f "$bak" "$XRAY_CONF"
-        fail "配置测试失败，已自动恢复原配置"
-      fi
-      ;;
-    *)
-      if [[ "$action" =~ ^[0-9]+ ]]; then
-        cmd_minversion set "$action"
-      else
-        echo "用法: ${MANAGE_CMD} minversion [show|on|off|set <ver>|<ver>]"
-        echo "  ${MANAGE_CMD} minversion show        查看当前 minClientVer 配置状态"
-        echo "  ${MANAGE_CMD} minversion on          开启兼容模式（设为 1.8.0，支持 mihomo/Clash）"
-        echo "  ${MANAGE_CMD} minversion off         恢复内核默认（严格模式）"
-        echo "  ${MANAGE_CMD} minversion 1.8.0       设为指定版本"
-      fi
-      ;;
-  esac
-}
-
 sync_client_configs_ech() {
   local enable="$1"
   local query="${2:-cloudflare-ech.com+https://223.5.5.5/dns-query}"
@@ -2231,7 +2100,7 @@ sync_noise_links() {
   [[ -f "${ALL_STORE_DIR}/client-config.txt" ]] && files+=("${ALL_STORE_DIR}/client-config.txt")
   [[ ${#files[@]} -gt 0 ]] || { warn "没找到 client-config.txt，链接未同步"; return 0; }
   for f in "${files[@]}"; do
-    python3 - "$f" "$([[ "${FEATURE_NOISE_EXP:-false}" == true && "${FEATURE_NOISE_LINKS:-false}" == true ]] && echo true || echo false)" "${NOISE_EXP_PACKET:-<b 16030100><r 32><t><c><rd 8>}" "${NOISE_EXP_DELAY:-10-50}" <<'NLPY' || warn "同步 ${f} 里的 Noise 链接参数失败"
+    python3 - "$f" "$([[ "${FEATURE_NOISE_EXP:-false}" == true ]] && echo true || echo false)" "${NOISE_EXP_PACKET:-<b 16030100><r 32><t><c><rd 8>}" "${NOISE_EXP_DELAY:-10-50}" <<'NLPY' || warn "同步 ${f} 里的 Noise 链接参数失败"
 import json, os, re, sys
 from urllib.parse import quote, unquote
 
@@ -2351,7 +2220,6 @@ cmd_noise() {
       echo -e "    ${MANAGE_CMD} noise off                # 关闭 Noise 动态混淆"
       echo -e "    ${MANAGE_CMD} noise set \"<exp>\" [延时]  # 自定义混淆模板与延时"
       echo -e "    ${MANAGE_CMD} noise sync               # 只按当前开关把客户端链接对齐（不重启 Xray）"
-      echo -e "    ${MANAGE_CMD} noise links on|off       # 链接里是否带 noise（默认不带；需要客户端内核 >= 26.9.30）"
       echo ""
       ;;
     on)
@@ -2405,25 +2273,6 @@ cmd_noise() {
       sync_noise_links
       info "Noise 混淆模板已更新！"
       cmd_resub
-      ;;
-    links)
-      # 链接里是否带 noise：服务端 noise 开着也可以不带（老客户端不受影响）。noise.exp 需要客户端内核 >= 26.9.30。
-      case "${2:-show}" in
-        show|status)
-          echo -e "  链接里带 noise:       $([[ "${FEATURE_NOISE_LINKS:-false}" == true ]] && echo "${GREEN}是${NC}" || echo "${YELLOW}否（默认，兼容老内核）${NC}")"
-          echo -e "  ${MANAGE_CMD} noise links on|off   # 需要客户端内核 >= 26.9.30，否则 v2rayN 会报「运行内核失败」"
-          ;;
-        on)
-          [[ -f "$NODE_ENV_FILE" ]] || fail "未找到 ${NODE_ENV_FILE}，无法保存状态"
-          warn "链接里的 noise.exp 需要客户端 Xray 内核 >= 26.9.30；v2rayN 自带内核更老时 Hysteria2 节点会「运行内核失败」"
-          update_node_env FEATURE_NOISE_LINKS true; export FEATURE_NOISE_LINKS=true
-          sync_noise_links; info "已让 Hysteria2 链接带上 noise"; cmd_resub ;;
-        off)
-          [[ -f "$NODE_ENV_FILE" ]] || fail "未找到 ${NODE_ENV_FILE}，无法保存状态"
-          update_node_env FEATURE_NOISE_LINKS false; export FEATURE_NOISE_LINKS=false
-          sync_noise_links; info "已去掉 Hysteria2 链接里的 noise（服务端 noise 不变，不重启 Xray）"; cmd_resub ;;
-        *) echo "用法: ${MANAGE_CMD} noise links [show|on|off]" ;;
-      esac
       ;;
     sync)
       # 只按当前开关把客户端链接的 fm 对齐（不动服务端、不重启 Xray）
@@ -2636,7 +2485,7 @@ reality_toggle() {
 }
 
 cmd_reality() {
-  local what="${1:-show}" act="${2:-show}" v x u sid minv mtd
+  local what="${1:-show}" act="${2:-show}" v x u sid mtd
   local link1 link2 link3 cc="${USER_HOME:-/root}/client-config.txt"
   # 直接取安装时生成的完整链接（bestcf/extra/spx 都已编码在内），不再在此重新拼接
   link1=$(grep -m1 -E '#VLESS-TLS\+(后量子|PQ)\+XHTTP\+CDN' "$cc" 2>/dev/null || true)
@@ -2647,7 +2496,6 @@ cmd_reality() {
     show|status|list|"")
       v="${FEATURE_REALITY_VISION:-true}"; x="${FEATURE_REALITY_XHTTP:-true}"; u="${FEATURE_REALITY_UP_CDN_DOWN:-false}"
       sid="${SHORT_ID:-}"; [[ -n "$sid" ]] && sid="${sid:0:2}$(printf '%*s' $(( ${#sid} > 2 ? ${#sid} - 2 : 0 )) '' | tr ' ' '*')"
-      minv=$(grep -o '"minClientVer"[[:space:]]*:[[:space:]]*"[^"]*"' "$XRAY_CONF" 2>/dev/null | head -1 | sed -E 's/.*"([^"]*)"$/\1/')
       mtd=$(grep -o '"maxTimeDiff"[[:space:]]*:[[:space:]]*[0-9]*' "$XRAY_CONF" 2>/dev/null | head -1 | grep -o '[0-9]*$')
       echo ""
       echo -e "${CYAN}=== Reality 与后量子精选核心节点 (最佳本机配置) ===${NC}"
@@ -2670,7 +2518,6 @@ cmd_reality() {
       echo -e "  后量子加密套件:    ML-KEM-768 (mlkem768x25519plus)"
       echo -e "  拥塞控制与流控:    BBR + FQ / TSQ 4MB 反压 / packetEncoding=xudp"
       echo -e "  shortId:           ${sid:-?}（已隐藏）"
-      [[ -n "$minv" ]] && echo -e "  minClientVer:      ${minv}    （${MANAGE_CMD} minversion）"
       echo ""
       echo -e "${CYAN}=== 历史兼容节点 ===${NC}"
       printf '  %-30s %s\n' "VLESS-Reality-Vision-Direct" "$([[ "$v" == true ]] && echo -e "${GREEN}已开启${NC}" || echo -e "${YELLOW}未开启${NC}")  TCP 443  xtls-rprx-vision      ${MANAGE_CMD} reality vision on|off"

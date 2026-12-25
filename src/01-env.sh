@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.14"
+PROJECT_VERSION="1.1.15"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.12.22（含 firewall 替代 finalRules/blackhole、flat outbound settings、
 # udp+local://、Chromium h2Params 与 Hysteria v2.14.0 UDP 优化）。正常情况下按通道自适应取最新，查询失败才用它。
@@ -224,11 +224,6 @@ FEATURE_BRUTAL_EXPLICIT="${FEATURE_BRUTAL+set}"
 FEATURE_BRUTAL=${FEATURE_BRUTAL:-false}
 BRUTAL_DEFAULT_MBPS=${BRUTAL_DEFAULT_MBPS:-auto}
 
-# REALITY_MIN_CLIENT_VER：Reality 客户端最低版本，默认 default（严格模式）；需兼容非 Xray 内核客户端时设 1.8.0（兼容 Shadowrocket / mihomo / sing-box 等非 Xray 内核客户端，它们的版本字段为 0，会被内核默认下限 26.3.27 拒绝）。
-# 设为 none 或 default 则不写 minClientVer（严格模式，只放行最新 Xray 内核客户端）。
-# 兼容别名：MIN_CLIENT_VER、MINVERSION、MIN_VERSION。
-REALITY_MIN_CLIENT_VER="${REALITY_MIN_CLIENT_VER:-${MIN_CLIENT_VER:-${MINVERSION:-${MIN_VERSION:-default}}}}"
-
 # ==================================================
 # Xray v26.9.30+ 前沿新特性开关（默认可选）
 # ==================================================
@@ -250,9 +245,6 @@ XDRIVE_DECRYPTION=${XDRIVE_DECRYPTION:-""}
 
 # FEATURE_NOISE_EXP: Finalmask Noise dynamic expression 动态模板混淆（防 UDP DPI 识别）
 FEATURE_NOISE_EXP=${FEATURE_NOISE_EXP:-false}
-# FEATURE_NOISE_LINKS（v4.9.81，默认关闭）：客户端链接的 fm 里是否也带 noise 项。服务端入站的 noise 只是发送方行为，
-# 老客户端不受影响；但链接里的 noise.exp 在 Xray < 26.9.30 的客户端内核里无法解析，v2rayN 会报「运行内核失败」。
-# 确认所有客户端内核都 >= 26.9.30 后再开：xh noise links on。
 # 三个后量子 (ML-KEM-768) 节点开关：TLS_PQ_XHTTP（CDN）与 REALITY_PQ_VISION（直连 443）默认开启，TLS_PQ_VISION 默认关闭。
 FEATURE_TLS_PQ_XHTTP=${FEATURE_TLS_PQ_XHTTP:-true}
 FEATURE_TLS_PQ_VISION=${FEATURE_TLS_PQ_VISION:-false}
@@ -292,7 +284,7 @@ check_unknown_env_vars() {
   while IFS= read -r name; do
     [[ "${_NODE_ENV_REUSED:-}" == *" ${name} "* ]] && continue
     grep -q "\b${name}\b" <<< "$code" || unknown+=("$name")
-  done < <(compgen -v | grep -E '^(AUTO|FEATURE_|CDN_|REALITY_|XHTTP_|HY2_|OBFS_|H2_|H3_|IP_CHOICE|FALLBACK_|VISION_|KEEP_|NODE_|XRAY_|MIN_CLIENT_VER|MINVERSION|MIN_VERSION|MASQUE_|XDRIVE_|NOISE_)')
+  done < <(compgen -v | grep -E '^(AUTO|FEATURE_|CDN_|REALITY_|XHTTP_|HY2_|OBFS_|H2_|H3_|IP_CHOICE|FALLBACK_|VISION_|KEEP_|NODE_|XRAY_|MASQUE_|XDRIVE_|NOISE_)')
 
   [[ ${#unknown[@]} -eq 0 ]] && return 0
   warn "以下环境变量本脚本不认识，已被忽略（通常是拼写或版本差异）："
