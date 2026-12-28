@@ -90,3 +90,7 @@
   1. 不要再加“旧内核回退分支”或“兼容开关”；要支持更老的客户端，请显式 pin 旧版本 tag 的安装脚本，而不是在主线里留兼容代码；
   2. 提高下限时同时改 `src/03-xray-install.sh` 与 `src/manage/00-header.sh` 两处 `XRAY_MIN_VER`，并更新 `XRAY_DEFAULT_VERSION`、`.github/scripts/build-install.sh` 的 profile 与 README 徽章；
   3. 老用户升级：重跑安装命令即可（旧内核自动升级）；旧的 `minClientVer` 字段会随新配置生成而消失，REALITY 随之变成严格模式。
+
+## 14. 优选 IP 探针必须随节点名与内核配置格式同步 (2026-12-28)
+- **现象**：`probe.py` 按旧名 `XHTTP-CDN-H2` 找订阅链接，节点改名为 `VLESS-TLS+PQ+XHTTP+CDN` 后一直命中不到，`origin_ok` 静默返回“探测不可用，跳过”，优选 IP 只剩 TLS 握手检查，握手通过但数据不通的坏 IP 不会被剔除。
+- **防范规则**：改节点名、改内核出站格式（如 26.12 起扁平 `settings`，无 `vnext`）时，必须同步 grep `04-cloudflare.sh` 里的 `probe.py` 生成块；探针“跳过”路径要当作告警而不是成功。

@@ -50,7 +50,7 @@ fi
 # ==================================================
 
 PROJECT_NAME="xray-xhttp"
-PROJECT_VERSION="1.1.15"
+PROJECT_VERSION="1.1.16"
 PROJECT_REPO="shjzzzz/xray-tuned"
 # 默认推荐的 Xray-core 版本：回退版本 v26.12.22（含 firewall 替代 finalRules/blackhole、flat outbound settings、
 # udp+local://、Chromium h2Params 与 Hysteria v2.14.0 UDP 优化）。正常情况下按通道自适应取最新，查询失败才用它。

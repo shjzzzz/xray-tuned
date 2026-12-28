@@ -580,7 +580,7 @@ PYEOF
 
       cat > "${dir}/probe.py" <<'PROBEEOF'
 #!/usr/bin/env python3
-"""优选 IP 真实通路探测：用订阅里的 CDN-H2 链接起临时 xray 客户端，把地址换成候选 IP，经 socks 取 204。
+"""优选 IP 真实通路探测：用订阅里的 CDN 链接起临时 xray 客户端，把地址换成候选 IP，经 socks 取 204。
 坏 IP 能完成 TLS 握手、GET / 也返回 200，但 XHTTP 数据通不过，所以只能用真实隧道判断。"""
 import glob, json, os, shutil, socket, subprocess, tempfile, time, urllib.parse as u
 
@@ -590,7 +590,7 @@ TEST_URLS = ("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/
 def _link():
     for f in glob.glob(SUB_GLOB):
         for l in open(f, encoding="utf-8"):
-            if l.startswith("vless://") and "XHTTP-CDN-H2" in l:
+            if l.startswith("vless://") and l.strip().endswith("#VLESS-TLS+PQ+XHTTP+CDN"):
                 return l.strip()
     return None
 
